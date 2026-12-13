@@ -2,6 +2,11 @@ const EMOTE_STATE_KEYS = Object.freeze([
     "emoteSet", "getEmoteAt", "emoteSetSize", "emoteSize",
     "emoteSetPartial", "emoteSetKey", "customSets", "channelSettings", "lastReWarn"
 ])
+const TWITCH_HYPE_TRAIN_EMOTES = Object.freeze([
+    ["ShouldICelebrate", "ShouldICelebrate"],
+    ["NeuroJAM", "NeuroJAM"],
+    ["EvilJAM", "EvilJAM"]
+])
 let emoteStateCache = null
 const isZeroWidthEmote = emote => (Number(emote && emote.data && emote.data.flags) & 256) !== 0
 
@@ -44,6 +49,11 @@ async function getEmote() {
         && Date.now() - getEmoteAt < ttl && size && keyOk
 
     if (fresh) return emoteSet
+    const canRefreshInBackground = Array.isArray(emoteSet) && emoteSet.length && size && keyOk
+    if (canRefreshInBackground) {
+        reloadEmote().catch(() => { })
+        return emoteSet
+    }
     try {
         const res = await reloadEmote()
         return res.emotes
@@ -72,7 +82,13 @@ let emoteFly = null
 async function reloadEmote() {
     if (emoteFly) return emoteFly
     emoteFly = (async () => {
-        await setEmoteLoadStatus("loading", "Loading emotes...")
+        const previous = await readEmoteState()
+        const cachedCount = Array.isArray(previous.emoteSet) ? previous.emoteSet.length : 0
+        await setEmoteLoadStatus(
+            "loading",
+            cachedCount ? "Refreshing emotes..." : "Loading emotes...",
+            { cachedCount }
+        )
         try {
             const res = await loadEmote()
             await setEmoteLoadStatus("ready", `Loaded ${res.emotes.length} emotes!`, {
@@ -84,6 +100,7 @@ async function reloadEmote() {
         } catch (err) {
             await setEmoteLoadStatus("error", "Emotes could not be loaded...", {
                 error: String(err),
+                cachedCount,
                 finishedAt: Date.now()
             })
             throw err
@@ -260,6 +277,20 @@ async function loadEmote() {
             if (!bySourceName.has(sourceKey)) bySourceName.set(sourceKey, entry)
         }
     })
+
+    for (const [name, asset] of TWITCH_HYPE_TRAIN_EMOTES) {
+        bySourceName.set(`twitch-hype-train\0${name}`, {
+            name,
+            id: `twitch:hype-train:${name}`,
+            url: ext.runtime.getURL(`emotes/${asset}/${clamp(size)}.gif`),
+            channelId: "global",
+            channelName: "Global 7TV",
+            setId: "twitch:hype-train",
+            setName: "Hype Train",
+            provider: "twitch",
+            priority: 0
+        })
+    }
 
     if (!anyOk) throw new Error("Could not reach 7TV, check your connection and try again...")
     const emote = Array.from(bySourceName.values())

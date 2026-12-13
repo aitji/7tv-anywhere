@@ -20,7 +20,6 @@ async function syncBadge() {
         initStatus,
         emoteLoadStatus,
         channelOperation,
-        updateInfo,
         customSets,
         channelSettings,
         excludedEmote,
@@ -36,7 +35,7 @@ async function syncBadge() {
         emoteHoverDelay
     } = await ext.storage.local.get([
         "pendingDraft", "initStatus", "emoteLoadStatus",
-        "channelOperation", "updateInfo", "customSets", "channelSettings",
+        "channelOperation", "customSets", "channelSettings",
         "excludedEmote", "emoteSize", "caseSensitive", "matchPriority", "renderMode",
         "zeroWidthEmote", "zeroWidthText", "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay"
     ])
@@ -45,9 +44,10 @@ async function syncBadge() {
     const work = [...badgeWork.values()]
     const loading = [initStatus, emoteLoadStatus, channelOperation]
         .some(status => status && !status.acknowledged
+            && !status.cachedCount
             && ["resolving", "resolving-default", "loading-emotes", "loading"].includes(status.phase))
     const failed = [initStatus, emoteLoadStatus, channelOperation]
-        .some(status => status && status.phase === "error" && !status.acknowledged)
+        .some(status => status && status.phase === "error" && !status.acknowledged && !status.cachedCount)
 
     let text = ""
     let color = "#676c7d"
@@ -73,10 +73,6 @@ async function syncBadge() {
         text = "?"
         color = "#f0b429"
         title += " — Unsaved changes"
-    } else if (updateInfo && updateInfo.updateAvailable) {
-        text = "↑"
-        color = "#3ecf8e"
-        title += ` — Update v${updateInfo.latestVersion} available`
     }
 
     await Promise.all([
@@ -97,7 +93,7 @@ ext.storage.onChanged.addListener((change, area) => {
     }
     const key = [
         "pendingDraft", "initStatus", "emoteLoadStatus",
-        "channelOperation", "updateInfo", "maintainerGuidance"
+        "channelOperation", "maintainerGuidance"
     ]
     if (key.some(name => change[name])) syncBadge().catch(() => { })
 })
@@ -112,14 +108,12 @@ const openOnboardingTab = async () => {
 }
 ext.runtime.onInstalled.addListener(details => {
     initialize().catch(() => { })
-    checkUpdate(false).catch(() => { })
     getCfg().catch(() => { })
     syncBadge().catch(() => { })
     if (details?.reason === "install") openOnboardingTab().catch(() => { })
 })
 ext.runtime.onStartup?.addListener(() => {
     initialize().catch(() => { })
-    checkUpdate(false).catch(() => { })
     getCfg().catch(() => { })
     syncBadge().catch(() => { })
 })
@@ -127,81 +121,13 @@ ext.alarms?.onAlarm.addListener(e =>
     (e.name === PARTIAL_RETRY_ALARM) && reloadEmote().catch(() => { })
 )
 
-// "weekly" extension update
-async function checkUpdate(force) {
-    const {
-        lastCheck,
-        updateInfo,
-        autoCheckUpdates = true,
-        updateCheckIntervalHours = DEFAULT_UPDATE_CHECK_INTERVAL_HOURS
-    } = await ext.storage.local.get([
-        "lastCheck", "updateInfo", "autoCheckUpdates", "updateCheckIntervalHours"
-    ])
-    const cronHour = [24, 168, 720].includes(Number(updateCheckIntervalHours))
-        ? Number(updateCheckIntervalHours)
-        : DEFAULT_UPDATE_CHECK_INTERVAL_HOURS
-    if (!force && !autoCheckUpdates) return { checked: false, updateInfo: updateInfo || null }
-    const due = force || !lastCheck || Date.now() - lastCheck > cronHour * 60 * 60 * 1000
-    if (!due) return { checked: false, updateInfo: updateInfo || null }
-
-    try {
-        const res = await fetchWithTimeout(`${MANIFEST_URL}?_=${Date.now()}`, { cache: "no-store" })
-        if (!res.ok) throw new Error(`manifest fetch failed: HTTP ${res.status}`)
-        const gitManifest = await res.json()
-        const iManifest = ext.runtime.getManifest().version
-        const lastVer = gitManifest.version
-        const isNewer = checkVer(lastVer, iManifest) > 0
-
-        const info = { latestVersion: lastVer, currentVersion: iManifest, updateAvailable: isNewer, checkedAt: Date.now() }
-        await ext.storage.local.set({ lastCheck: Date.now(), updateInfo: info })
-
-        await syncBadge()
-
-        return { checked: true, updateInfo: info }
-    } catch (err) {
-        await ext.storage.local.set({ lastCheck: Date.now() })
-        return { checked: true, error: errorText(err), updateInfo: updateInfo || null }
-    }
-}
-
-function checkVer(a, b) {
-    const parse = value => {
-        const [main, pre = ""] = String(value || "0").trim().replace(/^v/i, "").split("-", 2)
-        return {
-            core: main.split(".").map(part => /^\d+$/.test(part) ? Number(part) : 0),
-            pre: pre ? pre.split(".") : []
-        }
-    }
-    const left = parse(a)
-    const right = parse(b)
-    for (let i = 0; i < Math.max(left.core.length, right.core.length); i++) {
-        const diff = (left.core[i] || 0) - (right.core[i] || 0)
-        if (diff !== 0) return diff > 0 ? 1 : -1
-    }
-    if (!left.pre.length || !right.pre.length)
-        return left.pre.length === right.pre.length ? 0 : left.pre.length ? -1 : 1
-
-    for (let i = 0; i < Math.max(left.pre.length, right.pre.length); i++) {
-        if (left.pre[i] === undefined) return -1
-        if (right.pre[i] === undefined) return 1
-        if (left.pre[i] === right.pre[i]) continue
-        const leftNum = /^\d+$/.test(left.pre[i])
-        const rightNum = /^\d+$/.test(right.pre[i])
-        if (leftNum && rightNum) return Number(left.pre[i]) > Number(right.pre[i]) ? 1 : -1
-        if (leftNum !== rightNum) return leftNum ? -1 : 1
-        return left.pre[i] > right.pre[i] ? 1 : -1
-    }
-    return 0
-}
-
 ext.runtime.onMessage.addListener((msg, _sender, sendRes) => {
     switch (msg && msg.type) {
         case "GET_APP_STATE":
             initialize().catch(() => { })
             reStaleOp()
                 .then(() => ext.storage.local.get([
-                    "initStatus", "emoteLoadStatus", "channelOperation", "pendingDraft",
-                    "autoCheckUpdates", "updateCheckIntervalHours", "lastCheck", "updateInfo"
+                    "initStatus", "emoteLoadStatus", "channelOperation", "pendingDraft"
                 ]))
                 .then(sendRes)
                 .catch(err => sendRes({ error: errorText(err) }))
@@ -269,11 +195,6 @@ ext.runtime.onMessage.addListener((msg, _sender, sendRes) => {
 
         case "REFRESH_CHANNEL": getUser(msg.channelId)
             .then(user => (user ? channelRes(user) : { error: "Channel not found..." }))
-            .then(result => sendRes(result))
-            .catch(err => sendRes({ error: errorText(err) }))
-            return true
-
-        case "CHECK_FOR_UPDATE": checkUpdate(!!msg.force)
             .then(result => sendRes(result))
             .catch(err => sendRes({ error: errorText(err) }))
             return true

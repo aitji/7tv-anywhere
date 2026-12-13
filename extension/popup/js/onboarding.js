@@ -1,6 +1,8 @@
 const ONBOARDING_TOTAL = 4
 const ONBOARDING_SESSION_KEY = "onboardingSession"
 const HUGGIES_URL = "https://cdn.7tv.app/emote/01HF2N16Q00000CPH0355B4WE1/2x.webp"
+const ONBOARDING_SAMPLE_URL = "https://cdn.7tv.app/emote/01FHPDFPMG000DWASEV07BSCYM/2x.webp"
+const ONBOARDING_OVERLAY_URL = "https://cdn.7tv.app/emote/01FAKVAFMR0002EV4FV3363QF2/2x.webp"
 const onboardingQuery = new URL(location.href).searchParams
 const onboardingPageMode = onboardingQuery.get("onboarding") === "1"
 const onboardingUrl = ext.runtime.getURL("popup/popup.html?onboarding=1")
@@ -22,7 +24,11 @@ function onboardingImage(className = "", source = "loaded") {
     image.alt = "Sample emote"
     image.src = source === "huggies"
         ? HUGGIES_URL
-        : loadedEmoteList.find(item => item && item.url)?.url || ext.runtime.getURL("icons/icon.svg")
+        : source === "sample"
+            ? ONBOARDING_SAMPLE_URL
+            : source === "overlay"
+                ? ONBOARDING_OVERLAY_URL
+                : loadedEmoteList.find(item => item && item.url)?.url || ONBOARDING_SAMPLE_URL
     return image
 }
 function onboardingCursor() {
@@ -69,7 +75,7 @@ function onboardingCheckbox(label, key, rerender = false) {
         onboardingPrefs[key] = input.checked
         copy.textContent = input.checked ? "On" : "Off"
         persistOnboardingSession().catch(() => { })
-        if (rerender) refreshAppearancePreview()
+        if (rerender) refreshAppearancePreview(key === "emoteSize" ? "size" : "")
     })
     row.append(input, copy)
     field.appendChild(row)
@@ -111,129 +117,62 @@ function onboardingRange(label, key, min, max, step, suffix, rerender = false) {
     field.append(input, value)
     return field
 }
-function pickerPreview() {
-    const preview = onboardingElement("div", `onboarding-picker-preview${onboardingPrefs.pickerLayout === "sidebar" ? " sidebar" : ""}`)
-    preview.appendChild(onboardingElement("div", "onboarding-picker-search", "Search emotes or channels"))
-    const nav = onboardingElement("div", "onboarding-picker-nav")
-    const channelMap = new Map()
-    for (const emote of loadedEmoteList) {
-        const id = String(emote.channelId || "global")
-        if (id === "global" || channelMap.has(id)) continue
-        channelMap.set(id, {
-            name: emote.channelName || id,
-            avatarUrl: emote.channelAvatarUrl || ""
-        })
-    }
-    const categories = [
-        { name: "Favorites", short: "★" },
-        { name: "Frequent", short: "↻" },
-        { name: "Global", short: "G", avatarUrl: ext.runtime.getURL("icons/icon.svg") },
-        ...Array.from(channelMap.values()).slice(0, 3).map(channel => ({
-            ...channel,
-            short: channel.name.slice(0, 2).toUpperCase()
-        }))
-    ]
-    while (categories.length < 6)
-        categories.push({ name: `Channel ${categories.length - 2}`, short: `C${categories.length - 2}` })
-    for (const category of categories) {
-        const item = onboardingElement("span")
-        item.title = category.name
-        if (category.avatarUrl) {
-            const image = document.createElement("img")
-            image.referrerPolicy = "no-referrer"
-            image.src = category.avatarUrl
-            image.alt = ""
-            item.appendChild(image)
-        } else item.appendChild(onboardingElement("i", "", category.short))
-        if (onboardingPrefs.pickerLayout === "tabs")
-            item.appendChild(document.createTextNode(category.name))
-        nav.appendChild(item)
-    }
-    const body = onboardingElement("div", "onboarding-picker-body")
-    body.appendChild(onboardingElement("strong", "", "Favorites"))
-    const grid = onboardingElement("div", "onboarding-picker-grid")
-    for (let i = 0; i < 8; i++) grid.appendChild(onboardingElement("span"))
-    body.appendChild(grid)
-    preview.append(nav, body)
-    return preview
-}
-function renderPickerOnboarding(container) {
-    container.appendChild(onboardingIntro(
-        "The magnifying-glass button opens beside a focused text field. Search, favorite, and recent-use data stay on this device."
-    ))
-    const fields = onboardingFields()
-    fields.appendChild(onboardingCheckbox("Show the in-page picker", "pickerEnabled"))
-    const choices = onboardingElement("div", "onboarding-choice-grid")
-    for (const [value, title, description] of [
-        ["tabs", "Horizontal tabs", "Categories run across the top"],
-        ["sidebar", "Vertical sidebar", "Compact shortcuts run down the left"]
-    ]) {
-        const button = onboardingElement("button", `onboarding-choice${onboardingPrefs.pickerLayout === value ? " is-selected" : ""}`)
-        button.type = "button"
-        button.append(onboardingElement("strong", "", title), onboardingElement("span", "", description))
-        button.addEventListener("click", () => {
-            onboardingPrefs.pickerLayout = value
-            persistOnboardingSession().catch(() => { })
-            choices.querySelectorAll(".onboarding-choice").forEach(choice =>
-                choice.classList.toggle("is-selected", choice === button))
-            preview.replaceChildren(pickerPreview())
-        })
-        choices.appendChild(button)
-    }
-    fields.append(choices)
-    const preview = onboardingElement("div", "onboarding-preview")
-    preview.classList.add("onboarding-live-preview")
-    preview.appendChild(pickerPreview())
-    fields.appendChild(preview)
-    container.appendChild(fields)
-}
 function renderingPreview() {
     const preview = onboardingElement("div", "onboarding-preview")
     const line = onboardingElement("div", "onboarding-emote-line")
     line.appendChild(document.createTextNode("hello "))
     const stack = onboardingElement("span", "onboarding-emote-stack")
     stack.style.setProperty("--preview-size", `${onboardingPrefs.emoteSize <= 1 ? 20 : 20 + onboardingPrefs.emoteSize * 7}px`)
-    stack.appendChild(onboardingImage())
-    if (onboardingPrefs.zeroWidthEmote) stack.appendChild(onboardingImage())
+    stack.appendChild(onboardingImage("", "sample"))
+    if (onboardingPrefs.zeroWidthEmote) stack.appendChild(onboardingImage("", "overlay"))
     line.append(stack, document.createTextNode(" world"))
     preview.appendChild(line)
-    preview.appendChild(onboardingElement("span", "hint", `${onboardingPrefs.emoteSize}x emotes${onboardingPrefs.zeroWidthEmote ? " · overlays enabled" : ""}`))
+    preview.appendChild(onboardingElement("span", "hint", onboardingPrefs.zeroWidthEmote
+        ? `${onboardingPrefs.emoteSize}x · base + overlay preview`
+        : `${onboardingPrefs.emoteSize}x · base emote preview`))
     return preview
 }
 function hoverPreview() {
     const preview = onboardingElement("div", "onboarding-preview")
-    const sampleText = formatHoverSample(onboardingPrefs.emoteHoverTemplate)
+    const sampleName = "SteerR"
+    const sampleText = formatHoverSample(onboardingPrefs.emoteHoverTemplate, {
+        original: `:${sampleName}:`,
+        emote: sampleName,
+        channel: "Global 7TV"
+    })
     if (onboardingPrefs.emoteHoverStyle === "title") {
-        const sample = onboardingElement("div", "onboarding-emote-line")
-        const image = onboardingImage("", "huggies")
+        const sample = onboardingElement("div", "onboarding-hover-message")
+        const image = onboardingImage("", "sample")
         image.title = sampleText
-        sample.append(image, onboardingElement("span", "", `Native browser title: ${sampleText}`))
+        image.alt = sampleName
+        sample.append(onboardingElement("span", "", "Browser tooltip"), image, onboardingElement("span", "onboarding-hover-caption", sampleText))
         preview.appendChild(sample)
         return preview
     }
     const stage = onboardingElement("div", "onboarding-hover-stage")
-    const card = onboardingElement("div", "onboarding-hover-preview")
-    card.append(
-        onboardingElement("div", "", sampleText),
-        onboardingImage("", "huggies")
-    )
-    if (onboardingPrefs.emoteHoverLayout === "left") card.lastElementChild.style.order = "-1"
-    stage.append(card, onboardingCursor())
-    preview.append(
-        onboardingElement("span", "onboarding-preview-label", "Hover preview"),
-        stage
-    )
+    const card = onboardingElement("div", `onboarding-hover-preview layout-${onboardingPrefs.emoteHoverLayout}`)
+    const art = onboardingElement("div", "onboarding-hover-art")
+    art.appendChild(onboardingImage("", "sample"))
+    const body = onboardingElement("div", "onboarding-hover-body")
+    body.appendChild(onboardingElement("strong", "onboarding-hover-title", sampleText))
+    const row = onboardingElement("div", "onboarding-hover-row")
+    row.append(onboardingElement("span", "onboarding-hover-tag", "Base"), onboardingElement("span", "onboarding-hover-name", `${sampleName} @Global 7TV`))
+    body.appendChild(row)
+    card.append(art, body)
+    stage.append(onboardingElement("span", "onboarding-hover-label", "Hover details"), card, onboardingCursor())
+    preview.append(stage)
     return preview
 }
-function refreshAppearancePreview() {
+function refreshAppearancePreview(reason = "") {
     const current = onboardingContentEl.querySelector(".onboarding-live-preview")
     if (!current) return
     const next = onboardingElement("div", "onboarding-live-stack onboarding-live-preview")
+    if (reason === "size") next.classList.add("is-size-updating")
     next.append(renderingPreview(), hoverPreview())
     current.replaceWith(next)
 }
 function renderAppearanceOnboarding(container) {
-    container.appendChild(onboardingIntro("Choose the basics now. Detailed matching and performance controls stay in Settings."))
+    container.appendChild(onboardingIntro("See a real emote in chat, then choose how its hover details should appear."))
     const fields = onboardingFields()
     const live = onboardingElement("div", "onboarding-live-stack onboarding-live-preview")
     live.append(renderingPreview(), hoverPreview())
@@ -256,19 +195,19 @@ function renderPrivacyOnboarding(container) {
     const fields = onboardingFields()
     const facts = onboardingElement("div", "onboarding-facts")
     for (const [icon, title, detail] of [
-        ["⌂", "Page text stays local", "Messages and editor text are not uploaded."],
-        ["7", "Images come from emote CDNs", "7TV and Twitch image requests omit the referring page URL."],
-        ["✓", "No analytics", "7TV Anywhere has no advertising or tracking."]
+        ["local", "Page text stays local", "Messages and editor text are not uploaded."],
+        ["cdn", "Images come from emote CDNs", "7TV and Twitch image requests omit the referring page URL."],
+        ["check", "No analytics", "7TV Anywhere has no advertising or tracking."]
     ]) {
         const fact = onboardingElement("div", "onboarding-fact")
-        fact.append(onboardingElement("i", "", icon), onboardingElement("strong", "", title), onboardingElement("span", "", detail))
+        fact.append(onboardingFactIcon(icon), onboardingElement("strong", "", title), onboardingElement("span", "", detail))
         facts.appendChild(fact)
     }
     fields.append(onboardingCheckbox("Use maintainer website compatibility guidance", "maintainerGuidance"), facts)
     const summary = onboardingElement("div", "onboarding-preview")
     summary.append(
         onboardingElement("strong", "", "Ready to apply your preferences"),
-        onboardingIntro("Your browser handles extension updates automatically. Channels, favorites, and website choices remain on this device.")
+        onboardingIntro("Your channels, favorites, and website choices remain on this device. You can change these preferences later from Settings.")
     )
     fields.appendChild(summary)
     container.appendChild(fields)
@@ -278,7 +217,13 @@ function renderOnboarding(resetScroll = false) {
     const titles = ["Website access", "In-page picker", "Emotes and hover", "Privacy and finish"]
     onboardingTitleEl.textContent = titles[onboardingIndex]
     onboardingStepEl.textContent = `Step ${onboardingIndex + 1} of ${ONBOARDING_TOTAL}`
-    onboardingProgressEl.style.setProperty("--onboarding-progress", `${((onboardingIndex + 1) / ONBOARDING_TOTAL) * 100}%`), onboardingOverlay.querySelectorAll(".onboarding-dots i").forEach((dot, i) => dot.classList.toggle("is-active", i === onboardingIndex))
+    const accessChosen = onboardingPrefs.siteAccessChoice === "all" || onboardingPrefs.siteAccessChoice === "per-site"
+    onboardingProgressEl.style.setProperty("--onboarding-progress", `${((onboardingIndex + 1) / ONBOARDING_TOTAL) * 100}%`)
+    onboardingOverlay.querySelectorAll(".onboarding-dots button").forEach((dot, i) => {
+        dot.classList.toggle("is-active", i === onboardingIndex)
+        dot.setAttribute("aria-selected", String(i === onboardingIndex))
+        dot.disabled = false
+    })
     onboardingContentEl.replaceChildren()
         ;[
             renderAccessOnboarding,
@@ -287,7 +232,6 @@ function renderOnboarding(resetScroll = false) {
             renderPrivacyOnboarding
         ][onboardingIndex](onboardingContentEl)
     onboardingBackBtn.disabled = onboardingIndex === 0
-    const accessChosen = onboardingPrefs.siteAccessChoice === "all" || onboardingPrefs.siteAccessChoice === "per-site"
     onboardingNextBtn.disabled = onboardingIndex === 0 && !accessChosen
     onboardingNextBtn.textContent = onboardingIndex === ONBOARDING_TOTAL - 1
         ? "Apply preferences"
@@ -436,9 +380,21 @@ onboardingNextBtn.addEventListener("click", async () => {
         renderOnboarding(true)
         return
     }
+    if (!["all", "per-site"].includes(onboardingPrefs.siteAccessChoice)) {
+        onboardingIndex = 0
+        renderOnboarding(true)
+        return
+    }
     await applyOnboarding()
 })
 onboardingCloseBtn.addEventListener("click", () => skipOnboarding().catch(() => { }))
+onboardingOverlay.querySelectorAll(".onboarding-dots button").forEach(dot => {
+    dot.addEventListener("click", () => {
+        if (dot.disabled) return
+        onboardingIndex = Number(dot.dataset.onboardingStep)
+        renderOnboarding(true)
+    })
+})
 runOnboardingBtn.addEventListener("click", () => {
     onboardingWarningOverlay.hidden = false
     onboardingKeepBtn.focus()

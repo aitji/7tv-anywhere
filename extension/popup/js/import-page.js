@@ -130,9 +130,7 @@
         const excludedEmote = cleanExcluded(settings.excludedEmote)
 
         const emoteSize = Number(settings.emoteSize)
-        const interval = Number(settings.updateCheckIntervalHours || 168)
         if (![1, 2, 3, 4].includes(emoteSize)) throw new Error("Invalid emote size")
-        if (![24, 168, 720].includes(interval)) throw new Error("Invalid update interval")
 
         return {
             enabled: settings.enabled !== false,
@@ -181,9 +179,7 @@
                     ? settings.siteRenderModes
                     : {}
             ).filter(([host, mode]) => typeof host === "string" && ["light", "balanced", "full"].includes(mode))),
-            autoCheckUpdates: settings.autoCheckUpdates !== false,
             maintainerGuidance: settings.maintainerGuidance !== false,
-            updateCheckIntervalHours: interval,
             isInitDone: true
         }
     }

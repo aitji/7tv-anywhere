@@ -12,17 +12,17 @@
         grid-template-rows: auto minmax(0, 1fr);
     }
 
-    .onboarding-hero,
-    .onboarding-dots {
+    .onboarding-hero {
         display: none;
     }
 
     .onboarding-panel {
-        padding: 26px 22px 20px;
+        padding: 24px 22px 18px;
     }
 
     .onboarding-title-row h1 {
         font-size: 28px;
+        overflow-wrap: anywhere;
     }
 
     .onboarding-content {
@@ -32,6 +32,15 @@
     .onboarding-live-stack,
     .onboarding-choice-grid {
         grid-template-columns: 1fr;
+    }
+
+    .onboarding-flow-stage {
+        min-height: 158px;
+    }
+
+    .onboarding-flow-suggestion {
+        right: 12px;
+        width: min(180px, calc(100% - 24px));
     }
 }
 
@@ -56,6 +65,41 @@
 
     .onboarding-nav button {
         min-width: 72px;
+    }
+
+    .onboarding-copy {
+        font-size: 12px;
+    }
+
+    .onboarding-flow-preview,
+    .onboarding-field,
+    .onboarding-choice,
+    .onboarding-preview {
+        padding: 9px;
+    }
+
+    .onboarding-flow-stage {
+        min-height: 166px;
+        padding: 11px;
+    }
+
+    .onboarding-flow-suggestion {
+        top: 70px;
+        right: 11px;
+        width: calc(100% - 22px);
+    }
+
+    .onboarding-flow-result {
+        left: 11px;
+        bottom: 11px;
+    }
+
+    .onboarding-picker-grid {
+        grid-template-columns: repeat(5, minmax(0, 1fr));
+    }
+
+    .onboarding-hover-caption {
+        display: none;
     }
 
     .onboarding-prompt-actions {

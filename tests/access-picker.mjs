@@ -131,7 +131,7 @@ assert.ok(resolver.includes("avatarUrl: normalizeAvatarUrl"), "channel lookup mu
 const emoteLoader = await read("extension/background/30-emotes.js")
 assert.ok(emoteLoader.includes("channelAvatarUrl"), "loaded emotes must retain channel avatar metadata")
 
-const onboarding = `${await read("extension/popup/js/onboarding.js")}\n${await read("extension/popup/js/onboarding-access.js")}`
+const onboarding = `${await read("extension/popup/js/onboarding.js")}\n${await read("extension/popup/js/onboarding-preview.js")}\n${await read("extension/popup/js/onboarding-access.js")}`
 for (const required of [
     "Website access", "In-page picker", "Emotes and hover", "Privacy and finish",
     "RESET_ALL_DATA", "onboardingSession", "HUGGIES_URL", "Request browser permission"
@@ -143,7 +143,7 @@ assert.ok(!onboarding.includes("onboardingContentEl.scrollTop = 0"), "preference
 assert.ok(!onboarding.includes("Check for extension updates automatically"), "release checks are not a first-run decision")
 assert.ok(onboarding.includes("Turn on the site switch and approve permission manually on every website"),
     "per-site onboarding must explain the manual permission step")
-assert.ok(onboarding.includes("onboarding-access-demo"), "website access must include a live demonstration")
+assert.ok(onboarding.includes("onboarding-flow-preview"), "website access must include a live demonstration")
 assert.ok(onboarding.includes("requestDefaultSiteAccess"),
     "all-site authorization must request permission directly from the current popup")
 for (const removed of ["permissionPageMode", "openPermissionSetupPage", "COMPLETE_PERMISSION_HANDOFF", "ext.windows.create"])

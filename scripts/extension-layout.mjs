@@ -28,6 +28,7 @@ export const popupScripts = [
     "js/settings.js",
     "js/settings-view.js",
     "js/onboarding.js",
+    "js/onboarding-preview.js",
     "js/onboarding-access.js",
     "js/entry.js"
 ]

@@ -57,7 +57,7 @@ function setRenderModeDraft(value) {
     draft.renderMode = cleanRenderMode(value)
     syncDraftGlobals()
     renderModeStatusEl.textContent = renderMode === "light"
-        ? "Light scans new text only and skips shadow-root/current-page scans. Emotes, overlays, hover, and update checks stay unchanged"
+        ? "Light scans new text only and skips shadow-root/current-page scans. Emotes, overlays, and hover details stay unchanged"
         : renderMode === "full"
             ? "Full scans more page content with higher CPU use. Emote data and other features stay unchanged"
             : "Balanced scans current content and common open components. Emote data and other features stay unchanged"
@@ -70,7 +70,7 @@ renderModeSelect.addEventListener("change", () => {
     renderModeSelect.value = renderMode
     showConfirm({
         title: "Use Light mode?",
-        body: "Light prioritizes new text and skips current-page and shadow-root scans. It also turns off maintainer compatibility downloads. Emote downloads, overlays, hover details, and update checks do not change.",
+        body: "Light prioritizes new text and skips current-page and shadow-root scans. It also turns off maintainer compatibility downloads. Emote downloads, overlays, and hover details do not change.",
         actionLabel: "Use Light mode",
         onAction: async () => setRenderModeDraft("light")
     })
@@ -145,13 +145,6 @@ resetPickerPositionBtn.addEventListener("click", async () => {
     pickerStatusEl.textContent = `Picker button position reset on ${hostname}`
 })
 
-autoCheckUpdatesInput.addEventListener("change", async () => {
-    await ext.storage.local.set({ autoCheckUpdates: autoCheckUpdatesInput.checked })
-    updateCheckStatusEl.textContent = autoCheckUpdatesInput.checked
-        ? "Release availability notices enabled"
-        : "Release notices disabled; browser store updates still work"
-})
-
 async function setMaintainerGuidance(enabled) {
     const previous = maintainerGuidance
     try {
@@ -193,37 +186,6 @@ maintainerGuidanceInput.addEventListener("change", () => {
     })
 })
 
-updateCheckIntervalSelect.addEventListener("change", async () => {
-    const hours = Number(updateCheckIntervalSelect.value)
-    if (![24, 168, 720].includes(hours)) return
-    await ext.storage.local.set({ updateCheckIntervalHours: hours })
-    updateCheckStatusEl.textContent = "Release-check interval saved"
-})
-
-checkUpdateNowBtn.addEventListener("click", async () => {
-    checkUpdateNowBtn.disabled = true
-    checkUpdateNowBtn.textContent = "Checking..."
-    updateCheckStatusEl.textContent = ""
-    updateCheckStatusEl.classList.remove("error")
-    try {
-        const result = await ext.runtime.sendMessage({ type: "CHECK_FOR_UPDATE", force: true })
-        if (!result || result.error) throw new Error((result && result.error) || "Update check failed")
-        const info = result.updateInfo
-        updateCheckStatusEl.textContent = info && info.updateAvailable
-            ? `Version ${info.latestVersion} is available!`
-            : "You are up to date!"
-        const { lastCheck } = await ext.storage.local.get("lastCheck")
-        renderLastChecked(lastCheck)
-        await checkBanner()
-    } catch (err) {
-        updateCheckStatusEl.textContent = errorText(err)
-        updateCheckStatusEl.classList.add("error")
-    } finally {
-        checkUpdateNowBtn.disabled = false
-        checkUpdateNowBtn.textContent = "Check for update now"
-    }
-})
-
 const backupKeys = [
     "enabled", "siteAccessDefault", "enabledSites", "disabledSites", "enabledUnsupportedSites",
     "customSets", "channelSettings", "emoteSize",
@@ -231,7 +193,7 @@ const backupKeys = [
     "renderMode", "siteRenderModes", "zeroWidthEmote", "zeroWidthText",
     "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay",
     "pickerEnabled", "pickerLayout", "pickerFavorites", "pickerUsage", "pickerTriggerPositions",
-    "autoCheckUpdates", "updateCheckIntervalHours", "maintainerGuidance"
+    "maintainerGuidance"
 ]
 
 exportSettingsBtn.addEventListener("click", async () => {

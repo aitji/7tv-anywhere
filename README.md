@@ -44,7 +44,7 @@ Bring the emotes you love to chats, comments, and conversations across the web. 
 * [x] Customize emote hover cards, native titles, and hover delay
 * [x] Import and export your settings
 * [x] Toggle the extension with a keyboard shortcut
-* [x] See loading, saving, and update activity through the popup and extension badge
+* [x] See loading and saving activity through the popup and extension badge
 
 First-run onboarding demonstrates the difference website access makes, then asks for an explicit all-websites or per-site choice. Progress resumes after the popup closes, and permission requests can move to a normal browser tab so the browser prompt stays visible. Onboarding can be run again from Settings. The in-page picker button can be dragged, remembers only positions the user explicitly sets for each website, and virtualizes large emote grids. The popup is designed for both desktop browsers and Firefox for Android. Hidden tabs pause emote processing and release their lookup data until they become visible again, reducing background resource use.
 

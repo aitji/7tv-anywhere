@@ -71,27 +71,9 @@ async function choosePerSiteAccessFromOnboarding() {
 
 function renderAccessOnboarding(container) {
     container.appendChild(onboardingIntro(
-        "Website access unlocks the main 7TV Anywhere experience: emotes render and the picker appears without setting up every site first."
+        "Give 7TV Anywhere access where you chat. Then a typed emote can become a real emote and the picker is ready beside your message box."
     ))
-    const demo = onboardingElement("div", "onboarding-access-demo")
-    const before = onboardingElement("div", "onboarding-access-stage")
-    before.append(
-        onboardingElement("span", "onboarding-preview-label", "Without access"),
-        onboardingElement("div", "onboarding-access-message raw", "HUGGIES"),
-        onboardingElement("div", "onboarding-access-composer", "Type a message")
-    )
-    const after = onboardingElement("div", "onboarding-access-stage is-enabled")
-    const rendered = onboardingElement("div", "onboarding-access-message")
-    rendered.append(onboardingImage("", "huggies"), onboardingElement("span", "", "HUGGIES"))
-    const composer = onboardingElement("div", "onboarding-access-composer", "Type a message")
-    composer.appendChild(onboardingElement("i", "onboarding-access-search"))
-    after.append(
-        onboardingElement("span", "onboarding-preview-label", "With access"),
-        rendered,
-        composer
-    )
-    demo.append(before, onboardingElement("span", "onboarding-access-arrow", "→"), after)
-    container.appendChild(demo)
+    container.appendChild(onboardingWorkflowPreview())
 
     const choices = onboardingElement("div", "onboarding-access-choices")
     const all = onboardingElement("button", `onboarding-access-choice${onboardingPrefs.siteAccessChoice === "all" ? " is-selected" : ""}`)

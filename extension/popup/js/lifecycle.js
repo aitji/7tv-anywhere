@@ -41,23 +41,19 @@ async function init() {
         initStatus = appState.initStatus,
         emoteLoadStatus = appState.emoteLoadStatus,
         channelOperation = appState.channelOperation,
-        autoCheckUpdates = appState.autoCheckUpdates ?? true,
         maintainerGuidance: storedMaintainerGuidance = true,
-        updateCheckIntervalHours = appState.updateCheckIntervalHours || 168,
-        lastCheck = appState.lastCheck || null,
         siteCfg: storedSiteCfg = null,
         siteCfgAt = null,
         siteRenderModes: storedSiteRenderModes = {},
         siteAccessDefault: storedSiteAccessDefault = false,
         enabledSites: storedEnabledSites = [],
         pickerEnabled: storedPickerEnabled = true,
-        pickerLayout: storedPickerLayout = "tabs"
+        pickerLayout: storedPickerLayout = "sidebar"
     } = await ext.storage.local.get([
         "disabledSites", "enabledUnsupportedSites", "customSets", "channelSettings",
         "emoteSize", "emoteSet", "excludedEmote", "caseSensitive", "zeroWidthEmote", "zeroWidthText", "matchPriority", "renderMode",
         "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay", "lastReWarn", "pendingDraft",
-        "initStatus", "emoteLoadStatus", "channelOperation", "autoCheckUpdates",
-        "updateCheckIntervalHours", "lastCheck", "siteCfg", "siteCfgAt", "siteRenderModes", "maintainerGuidance",
+        "initStatus", "emoteLoadStatus", "channelOperation", "siteCfg", "siteCfgAt", "siteRenderModes", "maintainerGuidance",
         "siteAccessDefault", "enabledSites", "pickerEnabled", "pickerLayout"
     ])
 
@@ -114,14 +110,9 @@ async function init() {
     siteRenderModeSelect.value = hostname && siteRenderModes[hostname]
         ? cleanRenderMode(siteRenderModes[hostname])
         : "inherit"
-    autoCheckUpdatesInput.checked = autoCheckUpdates !== false
     maintainerGuidance = storedMaintainerGuidance !== false
     maintainerGuidanceInput.checked = maintainerGuidance
     refreshSiteRulesBtn.disabled = !maintainerGuidance
-    updateCheckIntervalSelect.value = ["24", "168", "720"].includes(String(updateCheckIntervalHours))
-        ? String(updateCheckIntervalHours)
-        : "168"
-    renderLastChecked(lastCheck)
 
     if (lastReWarn) reloadWarningEl.textContent = lastReWarn
     popupReady = true
@@ -133,7 +124,7 @@ async function init() {
     refreshStorageUsage()
     updateSaveBar()
     renderActivity(initStatus, emoteLoadStatus, channelOperation)
-    checkBanner()
+    renderNotice()
     reEmoteCount()
     if (typeof maybeStartOnboarding === "function") await maybeStartOnboarding()
 }
@@ -145,12 +136,6 @@ function renderActivity(initStatus, emoteLoadStatus, channelOperation) {
     renderNotice()
     renderChannelStatus()
     updateSaveBar()
-}
-
-function renderLastChecked(timestamp) {
-    updateLastCheckedEl.textContent = timestamp
-        ? `Checked ${new Date(timestamp).toLocaleDateString()}`
-        : "Never checked"
 }
 
 function renderSettingsData() {
@@ -281,7 +266,6 @@ ext.storage.onChanged.addListener((changes, area) => {
         renderNotice()
         renderSettingsData()
     }
-    if (changes.lastCheck) renderLastChecked(changes.lastCheck.newValue)
     if (changes.lastReWarn) reloadWarningEl.textContent = changes.lastReWarn.newValue || ""
     if (changes.siteCfg) {
         const cfg = changes.siteCfg.newValue

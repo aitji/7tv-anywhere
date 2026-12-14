@@ -57,10 +57,24 @@ function renderManageView() {
     twitchEmoteCard.hidden = !Object.prototype.hasOwnProperty.call(draft.channelSettings, currentChannelId)
     twitchEmoteToggle.checked = pref.twitchEmote !== false
 
-    manageOverlapWarning.hidden = pref.alwaysMain || enabled.length <= 1
-    if (!manageOverlapWarning.hidden)
-        manageOverlapWarning.textContent = "More than one set is enabled here, so emotes sharing a name may override each other..."
-    else manageOverlapWarning.textContent = ""
+    const activeSetIds = new Set(enabled.map(item => item.id))
+    const namesBySet = new Map()
+    let hasOverlap = false
+    for (const emote of loadedEmoteList) {
+        if (!activeSetIds.has(emote.setId)) continue
+        const key = caseSensitive ? emote.name : String(emote.name).toLowerCase()
+        const setIds = namesBySet.get(key) || new Set()
+        setIds.add(emote.setId)
+        namesBySet.set(key, setIds)
+        if (setIds.size > 1) {
+            hasOverlap = true
+            break
+        }
+    }
+    manageOverlapWarning.hidden = !hasOverlap
+    manageOverlapWarning.textContent = hasOverlap
+        ? "Some active sets share emote names; channel order decides which one renders."
+        : ""
 
     const activeSet = pref.knownActiveSetId && set.find(s => s.id === pref.knownActiveSetId)
     if (activeSet) {

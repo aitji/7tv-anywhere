@@ -313,12 +313,24 @@ async function loadEmote() {
     if (!anyOk) throw new Error("Could not reach 7TV, check your connection and try again...")
     const emote = Array.from(bySourceName.values())
 
-    const channelCount = new Map()
-    for (const set of enabledSet)
-        channelCount.set(set.channelId, (channelCount.get(set.channelId) || 0) + 1)
-    const overlap = Array.from(channelCount.entries())
-        .filter(([, count]) => count > 1)
-        .map(([channelId]) => (customSet.find(s => s.channelId === channelId) || {}).channelName || channelId)
+    const namesByChannel = new Map()
+    const overlapChannels = new Set()
+    task.forEach((item, index) => {
+        if (index === 0 || item.status !== "fulfilled") return
+        const source = enabledSet[index - 1]
+        const names = namesByChannel.get(source.channelId) || new Set()
+        const currentSetNames = new Set()
+        for (const emote of item.value.emotes || []) {
+            const name = String(emote && emote.name || "").toLowerCase()
+            if (!name || currentSetNames.has(name)) continue
+            currentSetNames.add(name)
+            if (names.has(name)) overlapChannels.add(source.channelId)
+            names.add(name)
+        }
+        namesByChannel.set(source.channelId, names)
+    })
+    const overlap = Array.from(overlapChannels)
+        .map(channelId => (customSet.find(s => s.channelId === channelId) || {}).channelName || channelId)
 
     const warn = []
     if (setFail.length) warn.push(`Couldn't load ${setFail.join(", ")}; the set may no longer be public...`)

@@ -36,7 +36,6 @@ async function init() {
         emoteHoverLayout = "right",
         emoteHoverTemplate = DEFAULT_HOVER_TEMPLATE,
         emoteHoverDelay = 350,
-        lastReWarn = null,
         pendingDraft = appState.pendingDraft,
         initStatus = appState.initStatus,
         emoteLoadStatus = appState.emoteLoadStatus,
@@ -52,7 +51,7 @@ async function init() {
     } = await ext.storage.local.get([
         "disabledSites", "enabledUnsupportedSites", "customSets", "channelSettings",
         "emoteSize", "emoteSet", "excludedEmote", "caseSensitive", "zeroWidthEmote", "zeroWidthText", "matchPriority", "renderMode",
-        "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay", "lastReWarn", "pendingDraft",
+        "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay", "pendingDraft",
         "initStatus", "emoteLoadStatus", "channelOperation", "siteCfg", "siteCfgAt", "siteRenderModes", "maintainerGuidance",
         "siteAccessDefault", "enabledSites", "pickerEnabled", "pickerLayout"
     ])
@@ -114,7 +113,6 @@ async function init() {
     maintainerGuidanceInput.checked = maintainerGuidance
     refreshSiteRulesBtn.disabled = !maintainerGuidance
 
-    if (lastReWarn) reloadWarningEl.textContent = lastReWarn
     popupReady = true
     renderHome()
     renderEmoteBrowser(true)
@@ -266,7 +264,6 @@ ext.storage.onChanged.addListener((changes, area) => {
         renderNotice()
         renderSettingsData()
     }
-    if (changes.lastReWarn) reloadWarningEl.textContent = changes.lastReWarn.newValue || ""
     if (changes.siteCfg) {
         const cfg = changes.siteCfg.newValue
         siteRuleCount = Array.isArray(cfg && cfg.siteRules) ? cfg.siteRules.length : 0

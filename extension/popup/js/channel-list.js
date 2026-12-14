@@ -166,7 +166,7 @@ function renderCCard(channel, index, total) {
     if (previewEmote.length) {
         const strip = document.createElement("div")
         strip.className = "preview-strip"
-        previewEmote.slice(0, 20).forEach(e => {
+        previewEmote.slice(0, 10).forEach(e => {
             const img = document.createElement("img")
             img.referrerPolicy = "no-referrer"
             img.src = e.url

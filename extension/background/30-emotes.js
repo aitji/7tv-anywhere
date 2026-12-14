@@ -2,6 +2,12 @@ const EMOTE_STATE_KEYS = Object.freeze([
     "emoteSet", "getEmoteAt", "emoteSetSize", "emoteSize",
     "emoteSetPartial", "emoteSetKey", "customSets", "channelSettings", "lastReWarn"
 ])
+const TWITCH_HYPE_TRAIN_EMOTES = Object.freeze([
+    ["ShouldICelebrate", "ShouldICelebrate"],
+    ["NeuroJAM", "NeuroJAM"],
+    ["EvilJAM", "EvilJAM"]
+])
+const LOADED_SET_PREVIEW_COUNT = 11
 let emoteStateCache = null
 const isZeroWidthEmote = emote => (Number(emote && emote.data && emote.data.flags) & 256) !== 0
 
@@ -40,10 +46,21 @@ async function getEmote() {
     const key = cacheKey(customSet, state.channelSettings)
     const keyOk = emoteSetKey === key
     const ttl = emoteSetPartial ? PARTIAL_RETRY_MS : CACHE_TTL_MS
+    const needsPreviewRefresh = Array.isArray(customSet) && customSet.some(set => {
+        if (!set || set.enabled === false) return false
+        const count = Number(set.count)
+        const expected = count > 0 ? Math.min(PREVIEW_EMOTE_COUNT, count) : 0
+        return expected > (Array.isArray(set.preview) ? set.preview.length : 0)
+    })
     const fresh = Array.isArray(emoteSet) && emoteSet.length && getEmoteAt
-        && Date.now() - getEmoteAt < ttl && size && keyOk
+        && Date.now() - getEmoteAt < ttl && size && keyOk && !needsPreviewRefresh
 
     if (fresh) return emoteSet
+    const canRefreshInBackground = Array.isArray(emoteSet) && emoteSet.length && size && keyOk
+    if (canRefreshInBackground) {
+        reloadEmote().catch(() => { })
+        return emoteSet
+    }
     try {
         const res = await reloadEmote()
         return res.emotes
@@ -72,7 +89,13 @@ let emoteFly = null
 async function reloadEmote() {
     if (emoteFly) return emoteFly
     emoteFly = (async () => {
-        await setEmoteLoadStatus("loading", "Loading emotes...")
+        const previous = await readEmoteState()
+        const cachedCount = Array.isArray(previous.emoteSet) ? previous.emoteSet.length : 0
+        await setEmoteLoadStatus(
+            "loading",
+            cachedCount ? "Refreshing emotes..." : "Loading emotes...",
+            { cachedCount }
+        )
         try {
             const res = await loadEmote()
             await setEmoteLoadStatus("ready", `Loaded ${res.emotes.length} emotes!`, {
@@ -84,6 +107,7 @@ async function reloadEmote() {
         } catch (err) {
             await setEmoteLoadStatus("error", "Emotes could not be loaded...", {
                 error: String(err),
+                cachedCount,
                 finishedAt: Date.now()
             })
             throw err
@@ -209,6 +233,7 @@ async function loadEmote() {
 
     const bySourceName = new Map()
     let anyOk = false
+    let customSetPreviewChanged = false
     const setFail = []
     task.forEach((item, index) => {
         if (item.status !== "fulfilled") {
@@ -227,6 +252,16 @@ async function loadEmote() {
                 || item.value.owner?.avatar_url
                 || item.value.owner?.avatarUrl)
             : ""
+        if (source && (!Array.isArray(source.preview) || source.preview.length < LOADED_SET_PREVIEW_COUNT)) {
+            const preview = (item.value.emotes || [])
+                .slice(0, LOADED_SET_PREVIEW_COUNT)
+                .filter(emote => emote && emote.name && emote.data && emote.data.host && emote.data.host.url)
+                .map(emote => ({ name: emote.name, url: `https:${emote.data.host.url}/1x.webp` }))
+            if (preview.length > (Array.isArray(source.preview) ? source.preview.length : 0)) {
+                source.preview = preview
+                customSetPreviewChanged = true
+            }
+        }
         for (const emote of item.value.emotes || []) {
             if (!emote || !emote.name || !emote.data || !emote.data.host || !emote.data.host.url) continue
             const sourceKey = `${channelId}\0${emote.name}`
@@ -261,15 +296,41 @@ async function loadEmote() {
         }
     })
 
+    for (const [name, asset] of TWITCH_HYPE_TRAIN_EMOTES) {
+        bySourceName.set(`twitch-hype-train\0${name}`, {
+            name,
+            id: `twitch:hype-train:${name}`,
+            url: ext.runtime.getURL(`emotes/${asset}/${clamp(size)}.gif`),
+            channelId: "global",
+            channelName: "Global 7TV",
+            setId: "twitch:hype-train",
+            setName: "Hype Train",
+            provider: "twitch",
+            priority: 0
+        })
+    }
+
     if (!anyOk) throw new Error("Could not reach 7TV, check your connection and try again...")
     const emote = Array.from(bySourceName.values())
 
-    const channelCount = new Map()
-    for (const set of enabledSet)
-        channelCount.set(set.channelId, (channelCount.get(set.channelId) || 0) + 1)
-    const overlap = Array.from(channelCount.entries())
-        .filter(([, count]) => count > 1)
-        .map(([channelId]) => (customSet.find(s => s.channelId === channelId) || {}).channelName || channelId)
+    const namesByChannel = new Map()
+    const overlapChannels = new Set()
+    task.forEach((item, index) => {
+        if (index === 0 || item.status !== "fulfilled") return
+        const source = enabledSet[index - 1]
+        const names = namesByChannel.get(source.channelId) || new Set()
+        const currentSetNames = new Set()
+        for (const emote of item.value.emotes || []) {
+            const name = String(emote && emote.name || "").toLowerCase()
+            if (!name || currentSetNames.has(name)) continue
+            currentSetNames.add(name)
+            if (names.has(name)) overlapChannels.add(source.channelId)
+            names.add(name)
+        }
+        namesByChannel.set(source.channelId, names)
+    })
+    const overlap = Array.from(overlapChannels)
+        .map(channelId => (customSet.find(s => s.channelId === channelId) || {}).channelName || channelId)
 
     const warn = []
     if (setFail.length) warn.push(`Couldn't load ${setFail.join(", ")}; the set may no longer be public...`)
@@ -287,6 +348,7 @@ async function loadEmote() {
         emoteSetKey: cacheKey(customSet, channelSetting),
         lastReWarn: warning
     }
+    if (customSetPreviewChanged) nextState.customSets = customSet
     await ext.storage.local.set(nextState)
     patchEmoteState(nextState)
 

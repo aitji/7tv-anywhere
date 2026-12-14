@@ -59,20 +59,23 @@
     </div>
 
     <nav class="tab-bar" role="tablist">
-        <button class="tab-btn is-active" data-tab="emotes" role="tab" aria-selected="true">Emotes</button>
-        <button class="tab-btn" data-tab="browser" role="tab" aria-selected="false">Browse</button>
-        <button class="tab-btn" data-tab="settings" role="tab" aria-selected="false">Settings</button>
+                <button id="tab-emotes" class="tab-btn is-active" data-tab="emotes" role="tab"
+                    aria-selected="true" aria-controls="panel-emotes" tabindex="0">Emotes</button>
+                <button id="tab-browser" class="tab-btn" data-tab="browser" role="tab" aria-selected="false"
+                    aria-controls="panel-browser" tabindex="-1">Browse</button>
+                <button id="tab-settings" class="tab-btn" data-tab="settings" role="tab" aria-selected="false"
+                    aria-controls="panel-settings" tabindex="-1">Settings</button>
     </nav>
 
     <main class="tab-panels">
         <!-- EMOTES TAB -->
-        <section id="panel-emotes" class="tab-panel">
+        <section id="panel-emotes" class="tab-panel" role="tabpanel" aria-labelledby="tab-emotes" tabindex="0">
 
             <div id="view-home" class="stack">
                 <section class="field">
-                    <label for="channel-query">Add emotes from a channel or set</label>
+                    <label for="channel-query">Add a channel or set</label>
                     <div class="field-row">
-                        <input type="text" id="channel-query" placeholder="Twitch username, 7tv.app link, or ID">
+                        <input type="text" id="channel-query" placeholder="Twitch username, 7TV link, or ID">
                         <button id="find-sets" class="btn-primary">Find</button>
                     </div>
                     <div id="channel-status" class="channel-status hidden" role="status" aria-live="polite">
@@ -150,7 +153,7 @@
         </section>
 
         <!-- BROWSER TAB -->
-        <section id="panel-browser" class="tab-panel" hidden>
+        <section id="panel-browser" class="tab-panel" role="tabpanel" aria-labelledby="tab-browser" tabindex="0" hidden>
             <p id="browser-intro" class="tab-intro">Choose a channel, then browse the emotes loaded from its sets</p>
 
             <div class="browser-mode" role="tablist" aria-label="Browse mode">
@@ -194,7 +197,7 @@
         </section>
 
         <!-- SETTINGS TAB -->
-        <section id="panel-settings" class="tab-panel" hidden>
+        <section id="panel-settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
             <label class="settings-search" for="settings-search">
                 <span>Search settings</span>
                 <input type="text" id="settings-search" placeholder="Try overlay, hover, mobile..." autocomplete="off">
@@ -340,8 +343,8 @@
                     </label>
                     <label class="settings-label" for="picker-layout">Category layout</label>
                     <select id="picker-layout">
-                        <option value="tabs" selected>Horizontal tabs</option>
-                        <option value="sidebar">Vertical sidebar</option>
+                        <option value="sidebar" selected>Vertical sidebar</option>
+                        <option value="tabs">Horizontal tabs</option>
                     </select>
                     <p class="hint settings-copy">Favorites, frequently used emotes, Global 7TV, then your enabled channels</p>
                     <button id="reset-picker-position" class="btn-secondary btn-full" type="button">Reset button position for this website</button>
@@ -351,27 +354,6 @@
 
             <div class="settings-group" data-settings-panel="extension" hidden>
                 <p class="tab-intro">Updates, site compatibility, backups, and local extension data</p>
-
-                <section class="field settings-card" data-setting-card
-                    data-search="update check github version daily weekly monthly automatic">
-                    <div class="section-head">
-                        <span class="section-label">Update availability notices</span>
-                        <span id="update-last-checked" class="hint inline-hint">Never checked</span>
-                    </div>
-                    <label class="check-row settings-check-row">
-                        <input type="checkbox" id="auto-check-updates" checked>
-                        <span>Show release notices</span>
-                    </label>
-                    <label class="settings-label" for="update-check-interval">Check interval</label>
-                    <select id="update-check-interval">
-                        <option value="24">Daily</option>
-                        <option value="168" selected>Weekly</option>
-                        <option value="720">Monthly</option>
-                    </select>
-                    <p class="hint">Your browser installs store updates automatically. This only checks whether a newer project release exists.</p>
-                    <button id="check-update-now" class="btn-secondary btn-full">Check latest release now</button>
-                    <span id="update-check-status" class="hint" role="status"></span>
-                </section>
 
                 <section class="field settings-card" data-setting-card
                     data-search="site access websites permission optional all urls default enabled disabled">
@@ -411,8 +393,7 @@
                         <input type="checkbox" id="maintainer-guidance" checked>
                         <span>Download compatibility notes and recommendations</span>
                     </label>
-                    <p class="hint settings-copy">Turn this off to stop background requests for maintainer guidance.
-                        emote downloads and update checks are separate</p>
+                    <p class="hint settings-copy">Turn this off to stop background requests for maintainer guidance.</p>
                     <p id="site-rules-summary" class="settings-data-copy"></p>
                     <button id="refresh-site-rules" class="btn-secondary btn-full">Refresh site rules</button>
                     <span id="site-rules-status" class="hint" role="status"></span>
@@ -529,7 +510,15 @@
             </div>
             <main class="onboarding-main">
                 <aside class="onboarding-hero" aria-hidden="true">
-                    <img src="../icons/icon.svg" alt="">
+                    <div class="onboarding-hero-visual">
+                        <div class="onboarding-hero-emote"><img src="../icons/icon.svg" alt=""></div>
+                        <span class="onboarding-hero-chip onboarding-hero-chip-pick">PICK</span>
+                        <span class="onboarding-hero-chip onboarding-hero-chip-render">RENDER</span>
+                    </div>
+                    <div class="onboarding-hero-copy">
+                        <strong>Emotes where you type.</strong>
+                        <span>Pick once. Render everywhere you chat.</span>
+                    </div>
                 </aside>
                 <section class="onboarding-panel">
                     <div class="onboarding-title-row">
@@ -541,8 +530,11 @@
                 </section>
             </main>
             <footer class="onboarding-actions">
-                <div class="onboarding-dots" aria-hidden="true">
-                    <i></i><i></i><i></i><i></i>
+                <div class="onboarding-dots" role="tablist" aria-label="Onboarding steps">
+                    <button type="button" role="tab" data-onboarding-step="0" aria-label="Go to Website access"></button>
+                    <button type="button" role="tab" data-onboarding-step="1" aria-label="Go to In-page picker"></button>
+                    <button type="button" role="tab" data-onboarding-step="2" aria-label="Go to Emotes and hover"></button>
+                    <button type="button" role="tab" data-onboarding-step="3" aria-label="Go to Privacy and finish"></button>
                 </div>
                 <div class="onboarding-nav">
                     <button id="onboarding-back" class="btn-secondary" type="button">Back</button>
@@ -594,6 +586,7 @@
     <script src="js/settings.js"></script>
     <script src="js/settings-view.js"></script>
     <script src="js/onboarding.js"></script>
+    <script src="js/onboarding-preview.js"></script>
     <script src="js/onboarding-access.js"></script>
     <script src="js/entry.js"></script>
 </body>

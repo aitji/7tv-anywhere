@@ -82,7 +82,6 @@ const browserSetOverlayListEl = $("browser-set-overlay-list")
 const browserSetOverlayApplyBtn = $("browser-set-overlay-apply")
 const browserSetOverlayDiscardBtn = $("browser-set-overlay-discard")
 
-const autoCheckUpdatesInput = $("auto-check-updates")
 const caseSensitiveInput = $("case-sensitive")
 const caseSensitiveStatusEl = $("case-sensitive-status")
 const zeroWidthEmoteInput = $("zero-width-emote")
@@ -105,10 +104,6 @@ const resetPickerPositionBtn = $("reset-picker-position")
 const pickerStatusEl = $("picker-status")
 const siteRenderModeSelect = $("site-render-mode")
 const siteRenderModeStatusEl = $("site-render-mode-status")
-const updateCheckIntervalSelect = $("update-check-interval")
-const updateLastCheckedEl = $("update-last-checked")
-const checkUpdateNowBtn = $("check-update-now")
-const updateCheckStatusEl = $("update-check-status")
 const exportSettingsBtn = $("export-settings")
 const importSettingsBtn = $("import-settings")
 const settingsStatusEl = $("settings-status")
@@ -188,7 +183,7 @@ let savedSerialized = JSON.stringify({
     renderMode: "balanced",
     zeroWidthEmote: true,
     zeroWidthText: false,
-    emoteHoverStyle: "card",
+    emoteHoverStyle: "title",
     emoteHoverLayout: "right",
     emoteHoverTemplate: "{original} ({emote}@{channel})",
     emoteHoverDelay: 350
@@ -199,7 +194,6 @@ let lastPersistedDraft = ""
 let channelOperationState = null
 let initStatusState = null
 let emoteLoadStatusState = null
-let updateNoticeState = null
 let confirmAction = null
 let channelStatusHideTimer = null
 const dismissedNotice = new Set()
@@ -221,7 +215,7 @@ let browserSetSelection = null
 let exclusionMatcher = () => false
 let settingsGroup = "emotes"
 let pickerEnabled = true
-let pickerLayout = "tabs"
+let pickerLayout = "sidebar"
 
 const cleanMatchPriority = (value) => value === "case" ? "case" : "channel"
 const cleanRenderMode = (value) => ["light", "balanced", "full"].includes(value) ? value : "balanced"
@@ -231,10 +225,10 @@ const cleanHoverStyle = value => value === "title" ? "title" : "card"
 const cleanHoverLayout = value => ["right", "left", "top", "hidden"].includes(value) ? value : "right"
 const cleanHoverTemplate = value => String(value || DEFAULT_HOVER_TEMPLATE).trim().slice(0, 400) || DEFAULT_HOVER_TEMPLATE
 const cleanHoverDelay = value => Math.max(0, Math.min(1500, Number(value) || 0))
-const formatHoverSample = template => cleanHoverTemplate(template).replace(/\{(original|emote|channel)\}/g, (_, key) => ({
-    original: ":HUGGIES:",
-    emote: "HUGGIES",
-    channel: "vedal987"
+const formatHoverSample = (template, sample = {}) => cleanHoverTemplate(template).replace(/\{(original|emote|channel)\}/g, (_, key) => ({
+    original: sample.original || ":HUGGIES:",
+    emote: sample.emote || "HUGGIES",
+    channel: sample.channel || "vedal987"
 })[key])
 function cleanExcludedEmote(value) {
     if (!Array.isArray(value)) return []

@@ -16,7 +16,7 @@
 - does not record your browsing history or keystrokes; and
 - does not operate a developer-controlled server that receives Extension user data.
 
-The Extension processes webpage content locally to display 7TV and configured Twitch channel emotes and provide emote autocomplete and an emote picker. It makes limited network requests to third-party services when necessary to retrieve emote data, resolve channel identifiers, download compatibility rules, and check for Extension updates.
+The Extension processes webpage content locally to display 7TV and configured Twitch channel emotes and provide emote autocomplete and an emote picker. It makes limited network requests to third-party services when necessary to retrieve emote data, resolve channel identifiers, and download compatibility rules.
 
 ## 2. Information Handled by the Extension
 
@@ -39,9 +39,9 @@ The Extension stores information locally using the browser's extension storage, 
 - picker favorites and local emote-use counts;
 - excluded emotes and websites;
 - website-access choices and picker positions that you explicitly set for a website;
-- display, matching, and update-check preferences;
+- display and matching preferences;
 - cached emote data and compatibility rules;
-- update and loading status; and
+- loading status; and
 - unfinished configuration changes.
 
 This information remains in your browser and is used only to provide the Extension's features. If you use the export feature, the selected settings are written to a file on your device at your direction. Imported settings files are read and processed locally.
@@ -64,7 +64,7 @@ The Extension may communicate with:
 - **DecAPI (`decapi.me`):** to resolve a Twitch channel name to its public Twitch identifier;
 - **tEmotes (`emotes.adamcy.pl`):** to retrieve public Twitch channel emote metadata and Twitch image URLs;
 - **Twitch's image content-delivery service (`static-cdn.jtvnw.net`):** to retrieve Twitch emote images; and
-- **jsDelivr (`cdn.jsdelivr.net`):** to retrieve 7TV Anywhere compatibility rules and publicly available update information.
+- **jsDelivr (`cdn.jsdelivr.net`):** to retrieve 7TV Anywhere compatibility rules.
 
 These services process requests under their own terms and privacy practices. 7TV Anywhere does not control their systems or retention practices. Except for the public channel or emote-set identifiers described above and the emote-image request necessary to display a selected emote, the Extension does not send raw webpage text, text-field contents, stored settings, or a list of visited websites to these services.
 
@@ -78,7 +78,7 @@ Information handled by the Extension is used solely to:
 - retrieve and maintain user-selected emote sets;
 - apply website compatibility and enablement choices;
 - save and restore Extension preferences;
-- report loading, saving, and update status; and
+- report loading and saving status; and
 - maintain the security, reliability, and functionality of the Extension.
 
 We do not use information for advertising, profiling, creditworthiness, lending, or unrelated purposes.
@@ -106,7 +106,7 @@ The Extension uses encrypted HTTPS connections for its external requests. We lim
 
 ## 8. Remote Code
 
-The Extension does not download or execute remote JavaScript or WebAssembly. Compatibility rules, version information, emote metadata, and emote images obtained from third-party services are treated as data and are not executed as code.
+The Extension does not download or execute remote JavaScript or WebAssembly. Compatibility rules, emote metadata, and emote images obtained from third-party services are treated as data and are not executed as code.
 
 ## 9. Chrome Web Store Limited Use Disclosure
 

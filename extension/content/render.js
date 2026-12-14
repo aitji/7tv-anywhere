@@ -51,9 +51,12 @@
     let maxNameLength = 0
     let firstChar = new Set()
     let pickCache = new Map()
+    let processCache = new WeakMap()
+    let emoteConfigRev = 0
     let isActive = false
     let observer = null
     let observedRoots = new WeakSet()
+    let shadowScanSeen = new WeakSet()
     const knownRoots = new Set([document])
     let needsRefresh = false
     let lifeRev = 0
@@ -82,6 +85,8 @@
         return value.trim() || names || String(info && info.original || "").trim()
     }
     let scheduled = false
+    let scheduledFrame = 0
+    let scheduledTimer = 0
 
     setTimeout(init, 0)
 
@@ -267,6 +272,7 @@
     }
 
     function applyEmote(loaded) {
+        emoteConfigRev++
         emoteMap = loaded.map
         emoteSize = loaded.size
         caseSensitive = loaded.caseSensitive
@@ -333,7 +339,10 @@
 
     function observeOpenShadows(root) {
         if (!root) return
+        if (root.nodeType === Node.ELEMENT_NODE && shadowScanSeen.has(root)) return
         const observe = element => {
+            if (shadowScanSeen.has(element)) return
+            shadowScanSeen.add(element)
             if (!element.shadowRoot || observedRoots.has(element.shadowRoot)) return
             observeRoot(element.shadowRoot)
             schProing(element.shadowRoot)
@@ -347,7 +356,12 @@
         if (observer) observer.disconnect()
         observer = null
         observedRoots = new WeakSet()
+        shadowScanSeen = new WeakSet()
         pendingRoot.clear()
+        if (scheduledFrame) cancelAnimationFrame(scheduledFrame)
+        if (scheduledTimer) clearTimeout(scheduledTimer)
+        scheduledFrame = 0
+        scheduledTimer = 0
         scheduled = false
     }
 
@@ -395,6 +409,8 @@
         const rev = processRev
 
         const run = () => {
+            scheduledFrame = 0
+            scheduledTimer = 0
             scheduled = false
             if (!canProcess() || rev !== processRev) {
                 pendingRoot.clear()
@@ -405,7 +421,8 @@
             for (const r of roots) processRoot(r)
         }
 
-        queueMicrotask(run)
+        if (typeof requestAnimationFrame === "function") scheduledFrame = requestAnimationFrame(run)
+        else scheduledTimer = setTimeout(run, 16)
     }
 
     function queueRoot(root) {
@@ -511,6 +528,10 @@
         const text = textNode.nodeValue
         if (!text || text.length < 2) return
         if (text.length < minNameLength) return
+        const parent = textNode.parentElement
+        const cached = processCache.get(textNode)
+        if (cached && cached.value === text && cached.parent === parent && cached.rev === emoteConfigRev) return
+        processCache.set(textNode, { value: text, parent, rev: emoteConfigRev })
 
         const frag = buildFragment(text)
         if (!frag) return
@@ -530,6 +551,7 @@
 
     function dropGroup(group) {
         anchorGroup.delete(group.anchor)
+        processCache.delete(group.anchor)
         for (const node of group.nodes) {
             renderGroup.delete(node)
             node.remove()

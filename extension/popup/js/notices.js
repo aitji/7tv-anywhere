@@ -12,6 +12,7 @@ function renderNotice() {
         })
     }
     if (emoteLoadStatusState && ["loading", "error"].includes(emoteLoadStatusState.phase)
+        && !emoteLoadStatusState.cachedCount
         && !emoteLoadStatusState.acknowledged) {
         entries.push({
             key: "emote-load-status",
@@ -51,16 +52,6 @@ function renderNotice() {
             dismissible: true
         })
     }
-    if (updateNoticeState) {
-        entries.push({
-            key: "update",
-            message: `Update available: v${updateNoticeState.latestVersion} (you're on v${updateNoticeState.currentVersion})!`,
-            kind: "warning",
-            link: "https://github.com/aitji/7tv-anywhere/releases",
-            dismissible: true
-        })
-    }
-
     const uniqueEntries = entries.filter((entry, index) =>
         entry.message && !dismissedNotice.has(entry.key)
         && entries.findIndex(other => other.message === entry.message) === index

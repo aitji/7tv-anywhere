@@ -7,12 +7,11 @@ const THIRD_PARTY_API = "https://decapi.me"
 const TWITCH_EMOTE_API = "https://emotes.adamcy.pl/v1"
 
 const CACHE_TTL_MS = 60 * 60 * 1000
-const EMOTE_CACHE_VERSION = 6
-const PARTIAL_RETRY_MS = 2 * 60 * 1000
-const PREVIEW_EMOTE_COUNT = 6
+const EMOTE_CACHE_VERSION = 8
+const PARTIAL_RETRY_MS = 10 * 60 * 1000
+const PREVIEW_EMOTE_COUNT = 11
 const MAX_SUGGESTIONS = 25
 const MAIN_SET_REFRESH_MS = 24 * 60 * 60 * 1000
-const DEFAULT_UPDATE_CHECK_INTERVAL_HOURS = 7 * 24
 const FETCH_TIMEOUT_MS = 12 * 1000
 const DEFAULT_EXCLUDED_EMOTE = Object.freeze(["1", "0", "TO"])
 const DEFAULT_MATCH_PRIORITY = "channel"
@@ -20,7 +19,6 @@ const DEFAULT_RENDER_MODE = "balanced"
 const DEFAULT_HOVER_TEMPLATE = "{original} ({emote}@{channel})"
 const EMOTE_FETCH_CONCURRENCY = 4
 
-const MANIFEST_URL = "https://cdn.jsdelivr.net/gh/aitji/7tv-anywhere@main/extension/manifest.json"
 const PARTIAL_RETRY_ALARM = "ea-partial-retry"
 async function fetchWithTimeout(url, options = {}) {
     const done = startBadgeWork("fetch")
@@ -200,7 +198,7 @@ async function doInit() {
     if (state.caseSensitive === undefined) defaults.caseSensitive = false
     if (state.matchPriority === undefined) defaults.matchPriority = DEFAULT_MATCH_PRIORITY
     if (state.renderMode === undefined) defaults.renderMode = DEFAULT_RENDER_MODE
-    for (const [key, value] of Object.entries({ zeroWidthEmote: true, zeroWidthText: false, emoteHoverStyle: "card", emoteHoverLayout: "right", emoteHoverTemplate: DEFAULT_HOVER_TEMPLATE, emoteHoverDelay: 350, maintainerGuidance: true, pickerEnabled: true, pickerLayout: "tabs" }))
+    for (const [key, value] of Object.entries({ zeroWidthEmote: true, zeroWidthText: false, emoteHoverStyle: "title", emoteHoverLayout: "right", emoteHoverTemplate: DEFAULT_HOVER_TEMPLATE, emoteHoverDelay: 350, maintainerGuidance: true, pickerEnabled: true, pickerLayout: "sidebar" }))
         if (state[key] === undefined) defaults[key] = value
 
     const hasConfiguredSets = Array.isArray(state.customSets) && state.customSets.length > 0

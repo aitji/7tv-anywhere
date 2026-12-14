@@ -300,8 +300,11 @@ async function testSetLoadPriority() {
         emoteSize: 2
     }
     const setData = {
-        global: [],
-        first: [{ id: "first-copy", name: "Same", data: { flags: 256, host: { url: "//cdn/first" } } }],
+        global: [{ id: "global-neuro", name: "NeuroJAM", data: { host: { url: "//cdn/global" } } }],
+        first: [
+            { id: "first-copy", name: "Same", data: { flags: 256, host: { url: "//cdn/first" } } },
+            { id: "first-should", name: "ShouldICelebrate", data: { host: { url: "//cdn/first" } } }
+        ],
         second: [{ id: "second-copy", name: "Same", data: { host: { url: "//cdn/second" } } }],
         other: [{ id: "other-copy", name: "Same", data: { host: { url: "//cdn/other" } } }]
     }
@@ -344,6 +347,7 @@ async function testSetLoadPriority() {
             }
         },
         ext: {
+            runtime: { getURL: value => `moz-extension://test/${value}` },
             storage: {
                 local: {
                     async get() { return stored },
@@ -375,6 +379,15 @@ async function testSetLoadPriority() {
     assert.equal(twitch.url, "https://static-cdn.jtvnw.net/emoticons/v2/123/default/light/2.0")
     assert.equal(twitch.setName, "Twitch")
     assert.equal(twitch.provider, "twitch")
+    const localHype = result.emotes.filter(emote => emote.setId === "twitch:hype-train")
+    assert.deepEqual(localHype.map(emote => emote.name).sort(), ["EvilJAM", "NeuroJAM", "ShouldICelebrate"])
+    assert.equal(localHype.find(emote => emote.name === "EvilJAM").url, "moz-extension://test/emotes/EvilJAM/2.gif")
+    assert.equal(localHype.find(emote => emote.name === "EvilJAM").channelId, "global")
+    assert.equal(localHype.find(emote => emote.name === "EvilJAM").channelName, "Global 7TV")
+    assert.equal(localHype.find(emote => emote.name === "NeuroJAM").url, "moz-extension://test/emotes/NeuroJAM/2.gif")
+    assert.equal(localHype.find(emote => emote.name === "ShouldICelebrate").url, "moz-extension://test/emotes/ShouldICelebrate/2.gif")
+    assert.equal(result.emotes.find(emote => emote.name === "ShouldICelebrate").provider, "7tv")
+    assert.equal(result.emotes.find(emote => emote.name === "NeuroJAM").provider, "7tv")
     assert.equal(fetched.filter(url => url.includes("/channel/")).length, 1)
     assert.match(fetched.find(url => url.includes("/channel/")), /85498365/)
 }

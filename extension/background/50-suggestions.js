@@ -49,6 +49,7 @@ async function getSugg(query) {
     const isExcluded = makeExclusionMatcher(excludedEmote, caseSensitive)
     const matchByName = new Map()
     for (const entry of getSuggestionIndex(emote)) {
+        if (entry.item.setId === "twitch:hype-train") continue
         if (isExcluded(entry.item)) continue
         const score = fuzzy(q, caseSensitive ? entry.sensitiveNorm : entry.insensitiveNorm)
         if (score <= 0) continue

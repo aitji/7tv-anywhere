@@ -37,16 +37,14 @@
             zeroWidthText: false,
             matchPriority: "channel",
             renderMode: "balanced",
-            emoteHoverStyle: "card",
+            emoteHoverStyle: "title",
             emoteHoverLayout: "right",
             emoteHoverTemplate: "{original} ({emote}@{channel})",
             emoteHoverDelay: 350,
             initStatus: { phase: "ready", message: "Ready.", updatedAt: Date.now() },
-            autoCheckUpdates: true,
             maintainerGuidance: true,
-            updateCheckIntervalHours: 168,
             pickerEnabled: true,
-            pickerLayout: "tabs",
+            pickerLayout: "sidebar",
             onboardingComplete: !new URL(location.href).searchParams.has("onboarding")
         }
         if (new URL(location.href).searchParams.has("resume")) {
@@ -141,12 +139,11 @@
 
         globalThis.chrome = {
             runtime: {
-                getManifest: () => ({ version: "1.1.1" }),
+                getManifest: () => ({ version: "1.2.0" }),
                 getURL: path => new URL(`/extension/${path}`, location.href).href,
                 sendMessage: async message => {
                     if (message.type === "GET_APP_STATE") return pick([
-                        "initStatus", "emoteLoadStatus", "channelOperation", "pendingDraft",
-                        "autoCheckUpdates", "updateCheckIntervalHours", "lastCheck", "updateInfo"
+                        "initStatus", "emoteLoadStatus", "channelOperation", "pendingDraft"
                     ])
                     if (message.type === "IS_SITE_UNSUPPORTED") return { unsupported: false, note: null }
                     if (message.type === "GET_EMOTES") return { emotes: storageData.emoteSet }
@@ -161,10 +158,6 @@
                         grantedSiteOrigins.clear()
                         await clearStorage()
                         return { success: true }
-                    }
-                    if (message.type === "CHECK_FOR_UPDATE") return {
-                        checked: true,
-                        updateInfo: { currentVersion: "1.1.1", latestVersion: "1.1.1", updateAvailable: false }
                     }
                     if (message.type === "RELOAD_EMOTES") return { success: true, emotes: storageData.emoteSet }
                     if (message.type === "SAVE_DRAFT") {
@@ -267,7 +260,7 @@
             }
         }
 
-        fetch("/extension/popup/popup.html")
+        fetch(`/extension/popup/popup.html?harness=${Date.now()}`)
             .then(response => response.text())
             .then(async text => {
                 const parsed = new DOMParser().parseFromString(text, "text/html")

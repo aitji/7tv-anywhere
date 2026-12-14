@@ -41,12 +41,12 @@
             emoteSize: 2,
             zeroWidthEmote: true,
             zeroWidthText: false,
-            emoteHoverStyle: "card",
+            emoteHoverStyle: "title",
             emoteHoverLayout: "right",
             emoteHoverTemplate: "{original} ({emote}@{channel})",
             emoteHoverDelay: 100,
             pickerEnabled: true,
-            pickerLayout: new URL(location.href).searchParams.has("sidebar") ? "sidebar" : "tabs",
+            pickerLayout: new URL(location.href).searchParams.has("tabs") ? "tabs" : "sidebar",
             pickerFavorites: [],
             pickerUsage: {}
         }

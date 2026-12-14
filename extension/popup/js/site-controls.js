@@ -17,6 +17,7 @@ function selectPopupTab(tab) {
         const active = btn.dataset.tab === tab
         btn.classList.toggle("is-active", active)
         btn.setAttribute("aria-selected", active ? "true" : "false")
+        btn.tabIndex = active ? 0 : -1
     })
     panelEmotes.hidden = tab !== "emotes"
     panelBrowser.hidden = tab !== "browser"
@@ -29,13 +30,14 @@ tabBtns.forEach(btn => btn.addEventListener("click", () => {
     selectPopupTab(tab)
     if (tab === "browser" && typeof showBrowserChannels === "function") showBrowserChannels()
 }))
-
-async function checkBanner() {
-    updateNoticeState = null
-    try {
-        const result = await ext.runtime.sendMessage({ type: "CHECK_FOR_UPDATE" })
-        const info = result && result.updateInfo
-        if (info && info.updateAvailable) updateNoticeState = info
-    } catch { }
-    renderNotice()
-}
+tabBtns.forEach(btn => btn.addEventListener("keydown", event => {
+    if (!["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"].includes(event.key)) return
+    event.preventDefault()
+    const tabs = [...tabBtns]
+    const index = tabs.indexOf(btn)
+    const next = event.key === "Home" ? 0
+        : event.key === "End" ? tabs.length - 1
+            : (index + (event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : -1) + tabs.length) % tabs.length
+    selectPopupTab(tabs[next].dataset.tab)
+    tabs[next].focus()
+}))

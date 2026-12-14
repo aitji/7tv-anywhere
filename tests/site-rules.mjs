@@ -16,7 +16,8 @@ const browser = {
         onInstalled: event,
         onStartup: event,
         onMessage: event,
-        getManifest: () => ({ version: "test" })
+        getManifest: () => ({ version: "test" }),
+        getURL: value => `moz-extension://test/${value}`
     },
     storage: {
         onChanged: storageEvent,
@@ -72,8 +73,8 @@ for (const file of backgroundModules) {
 }
 vm.runInContext(
     `globalThis.__siteRuleTest = {
-        siteVerdict, clsComment, errorText, checkVer,
-        initialize, checkUpdate, reStaleOp, syncBadge, startBadgeWork,
+        siteVerdict, clsComment, errorText,
+        initialize, reStaleOp, syncBadge, startBadgeWork,
         getDraft, saveDraft, discardDraft, addChannel,
         getEmote, reloadEmote, refreshMain, getSugg, caseFit, resChannel,
         channelRes, activeId, getSet, getUser, getTwitch,
@@ -92,9 +93,6 @@ for (const [name, value] of Object.entries(internal))
     assert.equal(typeof value, "function", `${name} must be available across background modules`)
 assert.equal(errorText(new Error("No connection.")), "No connection...")
 assert.equal(errorText(null), "Something went wrong...")
-assert.equal(context.__siteRuleTest.checkVer("1.0.6-beta.1", "1.0.6"), -1)
-assert.equal(context.__siteRuleTest.checkVer("1.0.6", "1.0.6-beta.1"), 1)
-assert.equal(context.__siteRuleTest.checkVer("v1.0.7", "1.0.6"), 1)
 
 storageData.maintainerGuidance = false
 const localCfg = await context.__siteRuleTest.getCfg(true)
@@ -160,30 +158,26 @@ assert.equal(actionState.text, "…")
 assert.match(actionState.title, /Saving changes/)
 finishSave()
 
-delete storageData.pendingDraft
-storageData.updateInfo = { updateAvailable: true, latestVersion: "9.9.9" }
-await context.__siteRuleTest.syncBadge()
-assert.equal(actionState.text, "↑")
-assert.match(actionState.title, /v9\.9\.9/)
-
 Object.assign(storageData, {
     emoteSet: [
         { name: "Clap", id: "title", url: "https://example.com/title.webp", priority: 1 },
         { name: "cLAP", id: "mixed", url: "https://example.com/mixed.webp", priority: 5 },
         { name: "CLAP", id: "upper", url: "https://example.com/upper.webp", priority: 9 },
-        { name: "LETSGO", id: "go", url: "https://example.com/go.webp", priority: 1 }
+        { name: "LETSGO", id: "go", url: "https://example.com/go.webp", priority: 1 },
+        { name: "ShouldICelebrate", id: "hype", setId: "twitch:hype-train", url: "moz-extension://test/emotes/ShouldICelebrate/2.gif", priority: 0 }
     ],
     getEmoteAt: Date.now(),
     emoteSetSize: 2,
     emoteSize: 2,
     emoteSetPartial: false,
-    emoteSetKey: JSON.stringify([6, "global", "twitch"]),
+    emoteSetKey: JSON.stringify([8, "global", "twitch"]),
     customSets: [],
     excludedEmote: [],
     caseSensitive: false,
     matchPriority: "channel"
 })
 assert.equal((await context.__siteRuleTest.getSugg("letsgo"))[0]?.name, "LETSGO")
+assert.equal((await context.__siteRuleTest.getSugg("ShouldICelebra")).length, 0)
 const clap = await context.__siteRuleTest.getSugg("clap")
 assert.deepEqual(
     Array.from(clap.slice(0, 3), item => item.name),

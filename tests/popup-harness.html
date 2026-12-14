@@ -139,7 +139,7 @@
 
         globalThis.chrome = {
             runtime: {
-                getManifest: () => ({ version: "1.1.1" }),
+                getManifest: () => ({ version: "1.2.0" }),
                 getURL: path => new URL(`/extension/${path}`, location.href).href,
                 sendMessage: async message => {
                     if (message.type === "GET_APP_STATE") return pick([

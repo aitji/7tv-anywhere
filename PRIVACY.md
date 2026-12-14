@@ -1,7 +1,7 @@
 # Privacy Policy for 7TV Anywhere
 
-**Effective date:** July 24, 2026  
-**Last updated:** August 20, 2026
+**Effective date:** December 14, 2026  
+**Last updated:** December 14, 2026
 
 7TV Anywhere is developed and maintained by aitji ("7TV Anywhere," "we," "us," or "our"). This Privacy Policy explains how the 7TV Anywhere browser extension (the "Extension") handles information.
 

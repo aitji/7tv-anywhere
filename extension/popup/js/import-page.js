@@ -6,7 +6,10 @@
     const closeBtn = document.getElementById("import-close")
     const summary = document.getElementById("import-summary")
     const status = document.getElementById("import-status")
+    const CURRENT_SCHEMA_VERSION = 7
+    const IMPORT_PREVIEW_COUNT = 11
     let imported = null
+    let importNotice = ""
 
     const clone = value => JSON.parse(JSON.stringify(value))
     const cleanPriority = value => value === "case" ? "case" : "channel"
@@ -15,6 +18,20 @@
     const cleanHoverTemplate = value => String(value || "{original} ({emote}@{channel})").trim().slice(0, 400)
         || "{original} ({emote}@{channel})"
     const cleanHoverDelay = value => Math.max(0, Math.min(1500, Number(value) || 0))
+    const cleanPreview = value => {
+        if (!Array.isArray(value)) return []
+        const seen = new Set()
+        return value.filter(item => {
+            const name = String(item && item.name || "").trim()
+            const url = String(item && item.url || "").trim()
+            if (!name || !/^https:\/\//i.test(url) || seen.has(name)) return false
+            seen.add(name)
+            return true
+        }).slice(0, IMPORT_PREVIEW_COUNT).map(item => ({
+            name: String(item.name).trim(),
+            url: String(item.url).trim()
+        }))
+    }
     const cleanExcluded = value => {
         if (!Array.isArray(value)) throw new Error("Invalid blocked-emote list")
         const out = []
@@ -59,7 +76,7 @@
             const channels = new Set(imported.customSets.map(set => set.channelId)).size
             summary.textContent = `${file.name} · ${channels} channel${channels === 1 ? "" : "s"} · ${imported.customSets.length} set${imported.customSets.length === 1 ? "" : "s"}`
             applyBtn.disabled = false
-            status.textContent = "Backup is valid and ready to import"
+            status.textContent = importNotice || "Backup is valid and ready to import"
         } catch (err) {
             summary.textContent = file.name
             fail(err instanceof Error ? err.message : err)
@@ -97,6 +114,8 @@
             const result = await ext.runtime.sendMessage({ type: "RELOAD_EMOTES" })
             if (!result || !result.success)
                 throw new Error((result && result.error) || "Settings imported, but emotes could not be reloaded")
+            if (attachLoadedPreviews(result.emotes))
+                await ext.storage.local.set({ customSets: imported.customSets })
             status.textContent = `Settings imported! Loaded ${(result.emotes || []).length} emotes`
             summary.textContent = "Import complete. You can close this tab."
         } catch (err) {
@@ -119,6 +138,12 @@
         if (!parsed || typeof parsed !== "object") throw new Error("Not a JSON settings object")
         if (parsed.format && parsed.format !== "7tv-anywhere-settings")
             throw new Error("This backup belongs to another application")
+        const schemaVersion = Number(parsed.schemaVersion)
+        importNotice = Number.isInteger(schemaVersion) && schemaVersion > CURRENT_SCHEMA_VERSION
+            ? "Newer backup detected; compatible settings will be imported"
+            : Number.isInteger(schemaVersion) && schemaVersion < CURRENT_SCHEMA_VERSION
+                ? "Older backup detected; settings will be migrated"
+                : ""
         const settings = parsed.settings && typeof parsed.settings === "object" ? parsed.settings : parsed
         const customSets = settings.customSets
         if (!Array.isArray(customSets)
@@ -142,7 +167,11 @@
             enabledUnsupportedSites: Array.isArray(settings.enabledUnsupportedSites)
                 ? settings.enabledUnsupportedSites.filter(v => typeof v === "string")
                 : [],
-            customSets: clone(customSets),
+            customSets: customSets.map(set => {
+                const clean = clone(set)
+                clean.preview = cleanPreview(clean.preview)
+                return clean
+            }),
             channelSettings: clone(settings.channelSettings),
             emoteSize,
             excludedEmote,
@@ -151,14 +180,16 @@
             renderMode: cleanMode(settings.renderMode),
             zeroWidthEmote: settings.zeroWidthEmote !== false,
             zeroWidthText: settings.zeroWidthText === true,
-            emoteHoverStyle: cleanHoverStyle(settings.emoteHoverStyle),
+            emoteHoverStyle: settings.emoteHoverStyle === undefined ? "title" : cleanHoverStyle(settings.emoteHoverStyle),
             emoteHoverLayout: ["right", "left", "top", "hidden"].includes(settings.emoteHoverLayout)
                 ? settings.emoteHoverLayout
                 : "right",
             emoteHoverTemplate: cleanHoverTemplate(settings.emoteHoverTemplate),
             emoteHoverDelay: settings.emoteHoverDelay === undefined ? 350 : cleanHoverDelay(settings.emoteHoverDelay),
             pickerEnabled: settings.pickerEnabled !== false,
-            pickerLayout: settings.pickerLayout === "sidebar" ? "sidebar" : "tabs",
+            pickerLayout: settings.pickerLayout === undefined
+                ? "sidebar"
+                : settings.pickerLayout === "sidebar" ? "sidebar" : "tabs",
             pickerFavorites: Array.isArray(settings.pickerFavorites)
                 ? settings.pickerFavorites.filter(value => typeof value === "string").slice(0, 500)
                 : [],
@@ -182,5 +213,29 @@
             maintainerGuidance: settings.maintainerGuidance !== false,
             isInitDone: true
         }
+    }
+
+    function attachLoadedPreviews(emotes) {
+        const bySet = new Map()
+        for (const emote of Array.isArray(emotes) ? emotes : []) {
+            const setId = String(emote && emote.setId || "")
+            const name = String(emote && emote.name || "").trim()
+            const url = String(emote && emote.url || "").trim()
+            if (!setId || !name || !/^https:\/\//i.test(url)) continue
+            const preview = bySet.get(setId) || []
+            if (preview.some(item => item.name === name) || preview.length >= 6) continue
+            preview.push({ name, url })
+            bySet.set(setId, preview)
+        }
+        let changed = false
+        const customSets = imported.customSets.map(set => {
+            if (set.preview.length) return set
+            const preview = bySet.get(set.id)
+            if (!preview || !preview.length) return set
+            changed = true
+            return { ...set, preview }
+        })
+        if (changed) imported.customSets = customSets
+        return changed
     }
 })()

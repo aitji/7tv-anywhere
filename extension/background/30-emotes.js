@@ -7,6 +7,7 @@ const TWITCH_HYPE_TRAIN_EMOTES = Object.freeze([
     ["NeuroJAM", "NeuroJAM"],
     ["EvilJAM", "EvilJAM"]
 ])
+const LOADED_SET_PREVIEW_COUNT = 11
 let emoteStateCache = null
 const isZeroWidthEmote = emote => (Number(emote && emote.data && emote.data.flags) & 256) !== 0
 
@@ -45,8 +46,14 @@ async function getEmote() {
     const key = cacheKey(customSet, state.channelSettings)
     const keyOk = emoteSetKey === key
     const ttl = emoteSetPartial ? PARTIAL_RETRY_MS : CACHE_TTL_MS
+    const needsPreviewRefresh = Array.isArray(customSet) && customSet.some(set => {
+        if (!set || set.enabled === false) return false
+        const count = Number(set.count)
+        const expected = count > 0 ? Math.min(PREVIEW_EMOTE_COUNT, count) : 0
+        return expected > (Array.isArray(set.preview) ? set.preview.length : 0)
+    })
     const fresh = Array.isArray(emoteSet) && emoteSet.length && getEmoteAt
-        && Date.now() - getEmoteAt < ttl && size && keyOk
+        && Date.now() - getEmoteAt < ttl && size && keyOk && !needsPreviewRefresh
 
     if (fresh) return emoteSet
     const canRefreshInBackground = Array.isArray(emoteSet) && emoteSet.length && size && keyOk
@@ -226,6 +233,7 @@ async function loadEmote() {
 
     const bySourceName = new Map()
     let anyOk = false
+    let customSetPreviewChanged = false
     const setFail = []
     task.forEach((item, index) => {
         if (item.status !== "fulfilled") {
@@ -244,6 +252,16 @@ async function loadEmote() {
                 || item.value.owner?.avatar_url
                 || item.value.owner?.avatarUrl)
             : ""
+        if (source && (!Array.isArray(source.preview) || source.preview.length < LOADED_SET_PREVIEW_COUNT)) {
+            const preview = (item.value.emotes || [])
+                .slice(0, LOADED_SET_PREVIEW_COUNT)
+                .filter(emote => emote && emote.name && emote.data && emote.data.host && emote.data.host.url)
+                .map(emote => ({ name: emote.name, url: `https:${emote.data.host.url}/1x.webp` }))
+            if (preview.length > (Array.isArray(source.preview) ? source.preview.length : 0)) {
+                source.preview = preview
+                customSetPreviewChanged = true
+            }
+        }
         for (const emote of item.value.emotes || []) {
             if (!emote || !emote.name || !emote.data || !emote.data.host || !emote.data.host.url) continue
             const sourceKey = `${channelId}\0${emote.name}`
@@ -318,6 +336,7 @@ async function loadEmote() {
         emoteSetKey: cacheKey(customSet, channelSetting),
         lastReWarn: warning
     }
+    if (customSetPreviewChanged) nextState.customSets = customSet
     await ext.storage.local.set(nextState)
     patchEmoteState(nextState)
 

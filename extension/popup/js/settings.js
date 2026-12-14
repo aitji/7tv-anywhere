@@ -195,13 +195,22 @@ const backupKeys = [
     "pickerEnabled", "pickerLayout", "pickerFavorites", "pickerUsage", "pickerTriggerPositions",
     "maintainerGuidance"
 ]
+const BACKUP_SCHEMA_VERSION = 7
+const backupSet = set => {
+    if (!set || typeof set !== "object") return set
+    const { preview: _preview, ...clean } = set
+    return clean
+}
 
 exportSettingsBtn.addEventListener("click", async () => {
     settingsStatusEl.classList.remove("error")
     const settings = await ext.storage.local.get(backupKeys)
+    settings.customSets = Array.isArray(settings.customSets)
+        ? settings.customSets.map(backupSet)
+        : []
     const payload = {
         format: "7tv-anywhere-settings",
-        schemaVersion: 6,
+        schemaVersion: BACKUP_SCHEMA_VERSION,
         extensionVersion: ext.runtime.getManifest().version,
         exportedAt: new Date().toISOString(),
         settings

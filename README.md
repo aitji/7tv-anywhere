@@ -1,7 +1,9 @@
 <div align="center">
 <img src=".github/img/marquee.png" alt="7TV Anywhere, Bring your favorite 7TV emotes across the web">
 
-## **7**TV Anywhere
+<p><a href="https://addons.mozilla.org/en-US/firefox/addon/7tv-anywhere/" title="Firefox Add-ons"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/img/badge-firefox-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/img/badge-firefox.svg"><img src=".github/img/badge-firefox.svg" alt="Firefox users" width="72" height="20"></picture><img src="https://img.shields.io/amo/users/7tv-anywhere?style=flat-square&label=&color=704CC2" alt="Firefox user count" height="20"></a><a href="https://chromewebstore.google.com/detail/7tv-anywhere/cgkabhdkbomilgoofppnnanckhadjmkj" title="Chrome Web Store"><picture><source media="(prefers-color-scheme: dark)" srcset=".github/img/badge-chrome-dark.svg"><source media="(prefers-color-scheme: light)" srcset=".github/img/badge-chrome.svg"><img src=".github/img/badge-chrome.svg" alt="Chrome users" width="76" height="20"></picture><img src="https://img.shields.io/chrome-web-store/users/cgkabhdkbomilgoofppnnanckhadjmkj?style=flat-square&label=&color=704CC2" alt="Chrome user count" height="20"><img src=".github/img/badge-end.svg" alt width="6" height="20"></a>
+
+# **7**TV Anywhere
 
 [Releases](https://github.com/aitji/7tv-anywhere/releases/latest) | [Firefox Add-ons](https://addons.mozilla.org/en-US/addon/7tv-anywhere) | [Chrome Web Store](https://chromewebstore.google.com/detail/7tv-anywhere/cgkabhdkbomilgoofppnnanckhadjmkj) | [PRIVACY](https://github.com/aitji/7tv-anywhere/blob/main/PRIVACY.md)
 

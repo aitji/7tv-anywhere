@@ -1,3 +1,71 @@
+const channelPreview = $("channel-preview")
+const feedbackPreview = $("feedback-preview")
+const statusDetail = $("status-detail")
+const statusDetailText = $("status-detail-text")
+
+function positionNotice(panel) {
+    const atTop = panel === noticeBanner
+    const row = saveBar.getBoundingClientRect()
+    const edge = atTop ? siteNotices.getBoundingClientRect().bottom + 9 : window.innerHeight - row.top + 4
+    panel.style.left = `${row.left}px`
+    panel.style.setProperty("--row-width", `${row.width}px`)
+    panel.style.setProperty("--edge", `${edge}px`)
+}
+
+for (const panel of [noticeBanner, statusDetail]) {
+    panel.addEventListener("beforetoggle", event => {
+        if (event.newState === "open") positionNotice(panel)
+    })
+    window.addEventListener("resize", () => {
+        if (panel.matches(":popover-open")) positionNotice(panel)
+    })
+}
+popupScroll.addEventListener("scroll", () => {
+    if (noticeBanner.matches(":popover-open")) noticeBanner.hidePopover()
+})
+
+for (const button of document.querySelectorAll(".notice-close, .status-dismiss"))
+    button.appendChild(makeIcon("remove"))
+
+for (const preview of [channelPreview, feedbackPreview]) {
+    preview.appendChild(createNoticeIcon("info"))
+    preview.appendChild(document.createElement("span"))
+    preview.addEventListener("click", () => {
+        statusDetail.dataset.source = preview.id
+        statusDetailText.textContent = preview.title
+    })
+}
+
+function setPreview(preview, label, message) {
+    const summary = preview.querySelector("span")
+    if (summary.textContent !== label) summary.textContent = label
+    preview.title = message
+    preview.setAttribute("aria-label", `${label}. Show details`)
+    if (statusDetail.dataset.source === preview.id && statusDetail.matches(":popover-open"))
+        statusDetailText.textContent = message
+}
+
+let feedbackTimer
+function clearFeedback() {
+    clearTimeout(feedbackTimer)
+    feedback.hidden = true
+    actionStatus.textContent = ""
+    siteRenderModeStatusEl.textContent = ""
+}
+
+function showFeedback(message, error = false, summary = "", target = actionStatus) {
+    clearFeedback()
+    if (!message) return
+    feedback.classList.toggle("is-error", error)
+    feedback.hidden = false
+    target.textContent = message
+    feedbackPreview.setAttribute("aria-describedby", target.id)
+    setPreview(feedbackPreview, summary || (error ? "Error" : "Details"), message)
+    if (!error) feedbackTimer = setTimeout(clearFeedback, 5500)
+}
+
+$("feedback-dismiss").addEventListener("click", clearFeedback)
+
 function renderNotice() {
     const entries = []
 
@@ -26,72 +94,55 @@ function renderNotice() {
     if (isUnsupportedSite) {
         entries.push({
             key: "site-unsupported",
-            message: "The maintainer disables this page by default, but you can still enable it; some features may not work as expected",
-            kind: "warning",
-            dismissible: true
-        })
-        if (siteNote) entries.push({
-            key: "site-note",
-            message: `${siteNote}`,
-            kind: "warning",
-            emotes: true,
-            dismissible: true
-        })
-    } else if (siteNote) {
-        entries.push({
-            key: "site-supported",
-            message: "The maintainer left a note for this page; it should work, but you can still disable it if needed",
-            kind: "info",
-            dismissible: true
-        })
-        entries.push({
-            key: "site-note",
-            message: `${siteNote}`,
-            kind: "info",
-            emotes: true,
-            dismissible: true
+            message: "Off by default on this site. Some features may not work if you enable it.",
+            kind: "warning"
         })
     }
+    if (siteNote) entries.push({
+        key: "site-note",
+        message: String(siteNote),
+        kind: "info",
+        emotes: true
+    })
     const uniqueEntries = entries.filter((entry, index) =>
         entry.message && !dismissedNotice.has(entry.key)
         && entries.findIndex(other => other.message === entry.message) === index
     )
     noticeText.replaceChildren(...uniqueEntries.map(renderNoticeRow))
-    noticeBanner.classList.toggle("hidden", !uniqueEntries.length)
+    siteNotices.hidden = !uniqueEntries.length
+    if (!uniqueEntries.length) {
+        if (noticeBanner.matches(":popover-open")) noticeBanner.hidePopover()
+        return
+    }
+    const kind = uniqueEntries.some(entry => entry.kind === "error") ? "error"
+        : uniqueEntries.some(entry => entry.kind === "warning") ? "warning" : "info"
+    if (siteNotices.className !== `is-${kind}`) {
+        siteNotices.className = `is-${kind}`
+        siteNotices.replaceChildren(createNoticeIcon(kind))
+    }
+    const label = kind === "error" ? "Extension error" : kind === "warning" ? "Site warning"
+        : uniqueEntries.some(entry => entry.loading) ? "Loading" : "Site note"
+    siteNotices.setAttribute("aria-label", `${label}. Show details`)
+    siteNotices.title = uniqueEntries.map(entry => entry.message).join("\n")
 }
 
 function renderNoticeRow(entry) {
     const row = document.createElement("span")
     row.className = `notice-row is-${entry.kind}`
-
-    if (entry.loading) {
-        const spinner = document.createElement("span")
-        spinner.className = "status-spinner"
-        spinner.setAttribute("aria-hidden", "true")
-        row.appendChild(spinner)
-    } else row.appendChild(createNoticeIcon(entry.kind))
-
+    const heading = document.createElement("strong")
+    heading.textContent = entry.key === "site-note" ? "Site note" : entry.key === "site-unsupported"
+        ? "Site warning" : entry.loading ? "Loading" : entry.kind === "error" ? "Extension error" : "Extension"
+    row.appendChild(heading)
     const line = document.createElement("span")
-    line.className = "notice-line"
     if (entry.emotes) appendNoticeText(line, entry.message)
     else line.textContent = entry.message
     row.appendChild(line)
 
-    if (entry.link) {
-        const link = document.createElement("a")
-        link.href = entry.link
-        link.target = "_blank"
-        link.rel = "noopener"
-        link.textContent = "View"
-        row.appendChild(link)
-    }
     if (entry.dismissible) {
         const dismiss = document.createElement("button")
         dismiss.className = "notice-dismiss"
         dismiss.type = "button"
-        dismiss.title = "Dismiss"
-        dismiss.setAttribute("aria-label", "Dismiss notification")
-        dismiss.textContent = "×"
+        dismiss.textContent = "Dismiss"
         dismiss.addEventListener("click", () => dismissNotice(entry))
         row.appendChild(dismiss)
     }
@@ -131,7 +182,7 @@ function createNoticeIcon(kind) {
         addPath("M8 6.25v3.25M8 11.75h.01")
     } else if (kind === "error") {
         addPath("M8 14.25A6.25 6.25 0 1 0 8 1.75a6.25 6.25 0 0 0 0 12.5Z")
-        addPath("m5.75 5.75 4.5 4.5m0-4.5-4.5 4.5")
+        addPath("M8 4.6V9m0 2.2h.01")
     } else {
         addPath("M8 14.25A6.25 6.25 0 1 0 8 1.75a6.25 6.25 0 0 0 0 12.5Z")
         addPath("M8 7.25v4M8 5.1h.01")
@@ -148,22 +199,20 @@ function appendNoticeText(container, text) {
         if (!emote) continue
         if (match.index > lastIndex)
             container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)))
-        const img = document.createElement("img")
-        img.className = "notice-emote"
-        img.referrerPolicy = "no-referrer"
-        img.src = emote.url
-        img.alt = emote.name
+        const img = popupImage(emote.url, emote.name, "notice-emote")
         img.title = emote.channelName ? `${emote.name} (${emote.channelName})` : emote.name
-        img.loading = "lazy"
-        const originalText = match[0]
-        img.addEventListener("error", () => {
-            if (img.isConnected) img.replaceWith(document.createTextNode(originalText))
-        })
         container.appendChild(img)
         lastIndex = token.lastIndex
     }
     if (lastIndex < text.length)
         container.appendChild(document.createTextNode(text.slice(lastIndex)))
+}
+
+function lookupSummary(status) {
+    if (status.phase === "resolving") return "Finding…"
+    if (status.phase === "done") return status.changed === false ? "Unchanged" : "Added"
+    if (status.empty) return "No input"
+    return /^couldn['’]t find\b/i.test(status.message) ? "Not found" : "Failed"
 }
 
 function renderChannelStatus() {
@@ -185,10 +234,13 @@ function renderChannelStatus() {
     channelStatus.classList.toggle("is-error", visible && status.phase === "error")
     channelStatus.classList.toggle("is-done", visible && status.phase === "done")
     channelStatusSpinner.hidden = !busy
-    findHint.textContent = visible ? status.message || "" : ""
+    const message = visible ? status.message || "" : ""
+    if (findHint.textContent !== message) findHint.textContent = message
+    if (visible) setPreview(channelPreview, lookupSummary(status), message)
     channelQueryInput.disabled = busy
     findSetsBtn.disabled = busy
-    findSetsBtn.textContent = busy ? "Working..." : "Find"
+    findSetsBtn.setAttribute("aria-busy", String(busy))
+    findSetsBtn.setAttribute("aria-label", busy ? "Finding channel" : "Find")
     channelStatusDismissBtn.hidden = !visible || busy
 
     if (visible && remaining !== null)

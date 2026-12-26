@@ -1,48 +1,12 @@
-.tab-bar {
-    gap: 2px;
-    padding: 3px;
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius)
-}
-
 .field>label:not(.check-row),
 .stack {
     display: block
-}
-
-#view-home>.field,
-#panel-browser>.browser-tools {
-    padding: 12px;
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius);
-    box-shadow: var(--shadow-card);
-}
-
-#view-home>.field+.field {
-    margin-top: 10px;
-}
-
-.tab-btn {
-    flex: 1;
-    padding: 6px 0;
-    background: 0 0;
-    border: none;
-    border-radius: calc(var(--radius) - 3px);
-    color: var(--text-secondary);
-    transition: background-color .15s, color .15s
 }
 
 .empty-state,
 input[type=text],
 textarea {
     background: var(--bg-elevated)
-}
-
-.tab-btn.is-active {
-    background: var(--accent);
-    color: #fff
 }
 
 .hint:empty,
@@ -65,11 +29,9 @@ textarea {
 }
 
 .section-label {
-    font-size: 10.5px;
-    font-weight: 700;
-    letter-spacing: .06em;
-    text-transform: uppercase;
-    color: var(--text-tertiary)
+    font-size: 13px;
+    font-weight: 650;
+    color: var(--text)
 }
 
 .hint,
@@ -144,17 +106,6 @@ select:focus {
     color: var(--red)
 }
 
-#emote-size-status,
-#emote-hover-status,
-#picker-status,
-#site-render-mode-status,
-#site-access-status,
-#site-rules-status,
-#settings-status,
-#reload-warning {
-    min-height: 1.45em;
-}
-
 :focus-visible {
     outline: 2px solid var(--accent-hover);
     outline-offset: 2px;
@@ -170,21 +121,12 @@ select:focus {
 }
 
 .btn-primary:disabled,
-.callout,
-.preview-strip img {
+.preview-strip :is(img, canvas) {
     background: var(--bg-elevated-2)
 }
 
-.callout {
-    border: 1px solid var(--border);
-    border-radius: var(--radius-sm);
-    padding: 7px 9px;
-    font-size: 11.5px;
-    color: var(--text-secondary);
-    margin-top: 8px
-}
-
 input[type=range] {
+    margin: 8px 0;
     appearance: none;
     width: 100%;
     height: 5px;
@@ -237,7 +179,6 @@ input[type=range]::-moz-range-thumb {
     transition: .15s;
 }
 
-.btn-back,
 .btn-danger,
 .btn-icon,
 .btn-primary,
@@ -262,12 +203,12 @@ input[type=range]::-moz-range-thumb {
 }
 
 .btn-primary:hover:not(:disabled) {
-    background: var(--accent-hover)
+    background: #8051e2
 }
 
 .btn-primary:active:not(:disabled),
 .btn-secondary:active:not(:disabled) {
-    transform: scale(.98)
+    filter: brightness(.9)
 }
 
 .btn-primary:disabled,
@@ -299,14 +240,6 @@ select:disabled {
 
 .btn-full {
     width: 100%
-}
-
-.btn-back {
-    background: 0 0;
-    border: none;
-    color: var(--accent);
-    padding: 0 0 12px;
-    font-size: 13px
 }
 
 .btn-icon,
@@ -342,12 +275,73 @@ select:disabled {
 }
 
 @media (prefers-reduced-motion: reduce) {
+    input[type=range]::-moz-range-thumb {
+        transition: none;
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+        transition: none;
+    }
+
     *,
     *::before,
     *::after {
         scroll-behavior: auto !important;
-        transition-duration: .01ms !important;
-        animation-duration: .01ms !important;
-        animation-iteration-count: 1 !important;
+        transition: none !important;
+        animation: none !important;
     }
+}
+
+.switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    width: 34px;
+    height: 19px;
+    padding: 0;
+    appearance: none;
+    -webkit-appearance: none;
+    background: var(--border);
+    border: none;
+    border-radius: 999px;
+    flex-shrink: 0
+}
+
+.switch[aria-checked=true] {
+    background: var(--green)
+}
+
+.switch.switch-disabled {
+    opacity: .35;
+    cursor: default
+}
+
+.switch-sm {
+    width: 30px;
+    height: 17px
+}
+
+.switch-knob {
+    position: absolute;
+    top: 50%;
+    left: 2px;
+    width: 15px;
+    height: 15px;
+    background: #fff;
+    border-radius: 50%;
+    transform: translateY(-50%);
+    transition: transform .13s var(--ease-out)
+}
+
+.switch-sm .switch-knob {
+    width: 13px;
+    height: 13px
+}
+
+.switch[aria-checked=true] .switch-knob {
+    transform: translate(15px, -50%)
+}
+
+.switch-sm[aria-checked=true] .switch-knob {
+    transform: translate(13px, -50%)
 }

@@ -4,7 +4,7 @@ on:
   workflow_dispatch:
     inputs:
       version:
-        description: "Version to release, e.g. 1.2.0. Leave empty to use
+        description: "Version to release, e.g. 1.2.1. Leave empty to use
           extension/manifest.json."
         required: false
         type: string

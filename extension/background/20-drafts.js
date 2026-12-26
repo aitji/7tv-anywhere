@@ -20,33 +20,41 @@ async function reStaleOp() {
     })
 }
 
-async function getDraft() {
-    const saved = await ext.storage.local.get([
+function readDraftState() {
+    return ext.storage.local.get([
         "pendingDraft", "customSets", "channelSettings",
         "excludedEmote", "emoteSize", "caseSensitive",
         "matchPriority", "renderMode", "zeroWidthEmote", "zeroWidthText",
         "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay"
     ])
+}
+
+async function getDraft() {
+    const saved = await readDraftState()
     return fillDraft(saved.pendingDraft, saved)
 }
 
 async function saveDraft(input) {
     const done = startBadgeWork("save")
     try {
-        return await mutateDraft(async () => {
+        const cached = await mutateDraft(async () => {
             const savedBefore = await ext.storage.local.get([
-                "customSets", "channelSettings", "emoteSet", "excludedEmote",
+                "customSets", "channelSettings", "channelOperation", "excludedEmote",
+                "emoteSet", "emoteSetKey", "emoteSetSize", "emoteSetPartial",
                 "emoteSize", "caseSensitive", "matchPriority",
                 "renderMode", "zeroWidthEmote", "zeroWidthText",
                 "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay", "lastReWarn"
             ])
             const state = fillDraft(validDraft(input) ? input : await getDraft(), savedBefore)
             if (!validDraft(state)) throw new Error("The saved draft is invalid...")
-            await ext.storage.local.set({
+            const sources = {
                 customSets: cloneState(state.customSets),
                 channelSettings: cloneState(state.channelSettings),
+                emoteSize: clamp(state.emoteSize)
+            }
+            await ext.storage.local.set({
+                ...sources,
                 excludedEmote: cloneState(state.excludedEmote),
-                emoteSize: clamp(state.emoteSize),
                 caseSensitive: state.caseSensitive === true,
                 matchPriority: cleanMatchPriority(state.matchPriority),
                 renderMode: cleanRenderMode(state.renderMode),
@@ -58,16 +66,18 @@ async function saveDraft(input) {
                 emoteHoverDelay: cleanHoverDelay(state.emoteHoverDelay),
                 isInitDone: true
             })
-            await ext.storage.local.remove("pendingDraft")
+            patchEmoteState(sources)
+            await ext.storage.local.remove(savedBefore.channelOperation?.phase === "done"
+                ? ["pendingDraft", "channelOperation"] : "pendingDraft")
             await setInitStatus("ready", "Ready!", { finishedAt: Date.now() })
-            const beforeKey = cacheKey(savedBefore.customSets || [], savedBefore.channelSettings || {})
-            const afterKey = cacheKey(state.customSets || [], state.channelSettings || {})
-            const sameEmoteSource = beforeKey === afterKey && clamp(savedBefore.emoteSize) === clamp(state.emoteSize)
-            const result = sameEmoteSource && Array.isArray(savedBefore.emoteSet)
+            const matches = savedBefore.emoteSetKey === cacheKey(state.customSets, state.channelSettings)
+                && savedBefore.emoteSetSize === sources.emoteSize && !savedBefore.emoteSetPartial
+            return matches && Array.isArray(savedBefore.emoteSet) && savedBefore.emoteSet.length
                 ? { emotes: savedBefore.emoteSet, warning: savedBefore.lastReWarn || null }
-                : await reloadEmote()
-            return { success: true, emotes: result.emotes, warning: result.warning }
+                : null
         })
+        const result = cached || await reloadEmote()
+        return { success: true, emotes: result.emotes, warning: result.warning }
     } finally { done() }
 }
 
@@ -75,7 +85,7 @@ async function discardDraft() {
     return mutateDraft(() => ext.storage.local.remove(["pendingDraft", "channelOperation"]))
 }
 
-function applyResult(res, state) {
+function applyResult(res, state, savedSets) {
     if (res.type === "set") {
         const dupe = state.customSets.some(s => s.id === res.set.id)
         if (!dupe) state.customSets.push({
@@ -116,6 +126,16 @@ function applyResult(res, state) {
             enabled: set.id === res.activeSetId
         }))
 
+    if (!entry.length) {
+        const saved = new Set(savedSets.filter(s => s.channelId === res.channel.id).map(s => s.id))
+        const staged = res.sets.some(set => !saved.has(set.id))
+        return {
+            changed: false,
+            message: staged
+                ? `${res.channel.name} is already in your draft. Save to load the emotes.`
+                : `${res.channel.name} is already saved.`
+        }
+    }
     state.channelSettings[res.channel.id] = {
         alwaysMain: true,
         ...(state.channelSettings[res.channel.id] || {}),
@@ -125,7 +145,6 @@ function applyResult(res, state) {
     }
     state.customSets.push(...entry)
 
-    if (!entry.length) return { changed: false, message: `${res.channel.name} is already fully tracked...` }
     return {
         changed: true,
         message: `Added ${res.channel.name}'s ${entry.length} set${entry.length === 1 ? "" : "s"} to your draft!`
@@ -165,8 +184,9 @@ async function addChannel(input) {
         }
 
         const change = await mutateDraft(async () => {
-            const state = await getDraft()
-            const summary = applyResult(res, state)
+            const stored = await readDraftState()
+            const state = fillDraft(stored.pendingDraft, stored)
+            const summary = applyResult(res, state, stored.customSets || [])
             if (summary.changed) await ext.storage.local.set({
                 pendingDraft: { ...state, updatedAt: Date.now() }
             })

@@ -18,18 +18,14 @@ const onboardingElement = (tag, className = "", text = "") => {
     return element
 }
 function onboardingImage(className = "", source = "loaded") {
-    const image = document.createElement("img")
-    image.className = className
-    image.referrerPolicy = "no-referrer"
-    image.alt = "Sample emote"
-    image.src = source === "huggies"
+    const url = source === "huggies"
         ? HUGGIES_URL
         : source === "sample"
             ? ONBOARDING_SAMPLE_URL
             : source === "overlay"
                 ? ONBOARDING_OVERLAY_URL
                 : loadedEmoteList.find(item => item && item.url)?.url || ONBOARDING_SAMPLE_URL
-    return image
+    return popupImage(url, "Sample emote", className, false)
 }
 function onboardingCursor() {
     const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg")
@@ -236,7 +232,10 @@ function renderOnboarding(resetScroll = false) {
     onboardingNextBtn.textContent = onboardingIndex === ONBOARDING_TOTAL - 1
         ? "Apply preferences"
         : onboardingIndex === 0 && !accessChosen ? "Choose access to continue" : "Continue"
-    requestAnimationFrame(() => { onboardingContentEl.scrollTop = previousScroll })
+    requestAnimationFrame(() => {
+        onboardingContentEl.scrollTop = previousScroll
+        if (resetScroll) onboardingContentEl.closest(".onboarding-main").scrollTop = 0
+    })
     persistOnboardingSession().catch(() => { })
 }
 async function openOnboarding({ resume = true } = {}) {
@@ -410,7 +409,7 @@ onboardingKeepBtn.addEventListener("click", async () => {
 onboardingPermissionCancelBtn.addEventListener("click", () => {
     if (onboardingPermissionSource === "default-access") {
         onboardingPermissionOverlay.hidden = true
-        defaultAccessModeEl.querySelector('[data-default-access="on"]')?.focus()
+        defaultSiteAccessBtn.focus()
         return
     }
     onboardingPermissionOverlay.hidden = true
@@ -424,6 +423,7 @@ onboardingPermissionContinueBtn.addEventListener("click", () => {
             onboardingPermissionOverlay.hidden = true
             onboardingPermissionContinueBtn.disabled = false
             await consumeSiteAccessPermissionResult()
+            defaultSiteAccessBtn.focus()
             return
         }
         onboardingPrefs.siteAccessDefault = value

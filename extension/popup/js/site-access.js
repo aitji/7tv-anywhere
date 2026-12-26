@@ -1,5 +1,24 @@
 const ALL_SITE_PERMISSION = "<all_urls>"
 let lastSitePermissionError = ""
+const siteControls = $("site-controls")
+const siteControlsBtn = $("site-controls-btn")
+const siteAccessAction = $("site-access-action")
+
+function positionSiteControls() {
+    const rect = siteControlsBtn.getBoundingClientRect()
+    siteControls.style.setProperty("--controls-top", `${Math.max(8, rect.bottom + 5)}px`)
+    siteControls.style.setProperty("--controls-right", `${window.innerWidth - rect.right}px`)
+}
+
+siteControls.addEventListener("beforetoggle", event => {
+    if (event.newState === "open") positionSiteControls()
+})
+window.addEventListener("resize", () => {
+    if (siteControls.matches(":popover-open")) positionSiteControls()
+})
+popupScroll.addEventListener("scroll", () => {
+    if (siteControls.matches(":popover-open")) siteControls.hidePopover()
+})
 
 function permissionPattern(host) {
     const value = String(host || "").trim().toLowerCase()
@@ -47,12 +66,8 @@ async function injectCurrentSite() {
     }
 }
 
-function showSiteAccessStatus(message, error = false) {
-    for (const element of [siteRenderModeStatusEl, siteAccessStatusEl]) {
-        if (!element) continue
-        element.textContent = message
-        element.classList.toggle("error", error)
-    }
+function showSiteAccessStatus(message, error = false, summary = error ? "Site issue" : "Updated") {
+    showFeedback(message, error, summary, siteRenderModeStatusEl)
 }
 
 function currentSiteAccessMode(host, state) {
@@ -70,36 +85,27 @@ function currentSiteIsOn(host, state) {
     return siteAccessDefault
 }
 
-function setDefaultAccessButtons(on) {
-    defaultAccessModeBtns.forEach(button => {
-        const active = (button.dataset.defaultAccess === "on") === on
-        button.classList.toggle("is-active", active)
-        button.setAttribute("aria-pressed", active ? "true" : "false")
-    })
-}
-
 function setCurrentSiteSwitch(on) {
     setSwitch(toggleSiteBtn, on)
-    toggleSiteBtn.title = on ? "Disable on this website" : "Enable on this website"
-    toggleSiteBtn.setAttribute("aria-label", toggleSiteBtn.title)
+    $("site-state").textContent = on ? "On" : "Off"
+    toggleSiteBtn.title = `${on ? "Disable" : "Enable"} on ${hostname}`
+    toggleSiteBtn.setAttribute("aria-label", `Use 7TV on ${hostname}`)
 }
 
-async function setDefaultSiteAccess(next, statusEl = siteAccessStatusEl) {
-    statusEl?.classList.remove("error")
+async function setDefaultSiteAccess(next, showStatus = true) {
     if (next) {
         const granted = await requestSitePermission(ALL_SITE_PERMISSION)
         if (!granted) {
             siteAccessDefault = false
-            setDefaultAccessButtons(false)
             setSwitch(defaultSiteAccessBtn, false)
             await ext.storage.local.set({ siteAccessDefault: false })
-            if (statusEl) statusEl.textContent = "All-website access was not granted. Enable only the websites you trust"
+            if (showStatus) showSiteAccessStatus("All-website access was not granted. Enable only the websites you trust", true, "Denied")
             return false
         }
         siteAccessDefault = true
         await ext.storage.local.set({ siteAccessDefault: true, enabled: true })
         await injectCurrentSite()
-        if (statusEl) statusEl.textContent = "7TV Anywhere can now work on websites automatically"
+        if (showStatus) showSiteAccessStatus("On by default for new sites")
     } else {
         await removeSitePermission(ALL_SITE_PERMISSION)
         const state = await ext.storage.local.get(["enabledSites"])
@@ -110,9 +116,8 @@ async function setDefaultSiteAccess(next, statusEl = siteAccessStatusEl) {
         siteAccessDefault = false
         enabledSites = retained
         await ext.storage.local.set({ siteAccessDefault: false, enabledSites: retained })
-        if (statusEl) statusEl.textContent = "Default is off. Enable and approve each website separately"
+        if (showStatus) showSiteAccessStatus("Default off. Allow each site separately.")
     }
-    setDefaultAccessButtons(siteAccessDefault)
     setSwitch(defaultSiteAccessBtn, siteAccessDefault)
     await renderSiteAccess()
     return siteAccessDefault
@@ -122,10 +127,9 @@ async function setSiteAccessMode(host, mode, unsupported = false) {
     const pattern = permissionPattern(host)
     if (!pattern || !["on", "default", "off"].includes(mode)) return null
     if (mode === "on" && !siteAccessDefault) {
-        showSiteAccessStatus(`Waiting for permission to use 7TV Anywhere on ${host}`)
+        showSiteAccessStatus(`Waiting for permission to use 7TV Anywhere on ${host}`, false, "Waiting…")
         if (!await requestSitePermission(pattern)) {
-            const detail = lastSitePermissionError || "permission was not granted"
-            showSiteAccessStatus(`Could not enable ${host}: ${detail}`, true)
+            showSiteAccessStatus(lastSitePermissionError || `Permission denied for ${host}`, true, "Denied")
             return null
         }
     }
@@ -161,18 +165,20 @@ async function setSiteAccessMode(host, mode, unsupported = false) {
     return { mode, injection }
 }
 
-async function setCurrentSiteAccess(next) {
+async function setCurrentSiteAccess(mode) {
     if (!hostname) return null
-    const changed = await setSiteAccessMode(hostname, next ? "on" : "off", isUnsupportedSite)
+    const changed = await setSiteAccessMode(hostname, mode, isUnsupportedSite)
+    await renderSiteAccess()
     if (!changed) return null
-    setCurrentSiteSwitch(next)
-    if (next && changed.injection?.success === false) {
+    const next = isOn(toggleSiteBtn)
+    if (mode === "default") {
+        showSiteAccessStatus(`${hostname} now uses the default`, false, next ? "Site on" : "Site off")
+    } else if (next && changed.injection?.success === false) {
         const detail = errorText(changed.injection.error, "Reload this page to start 7TV Anywhere")
         showSiteAccessStatus(`Enabled on ${hostname}. ${detail}`, true)
     } else {
-        showSiteAccessStatus(`${next ? "Enabled" : "Disabled"} on ${hostname}`)
+        showSiteAccessStatus(`${next ? "Enabled" : "Disabled"} on ${hostname}`, false, next ? "Site on" : "Site off")
     }
-    await renderSiteAccess()
     return next
 }
 
@@ -190,15 +196,14 @@ async function renderSiteAccess() {
         ...state.enabledSites
     ])).filter(host => permissionPattern(host)).sort((a, b) => a.localeCompare(b))
 
-    setDefaultAccessButtons(siteAccessDefault)
     setSwitch(defaultSiteAccessBtn, siteAccessDefault)
     if (state.siteAccessDefault !== siteAccessDefault)
         await ext.storage.local.set({ siteAccessDefault })
     if (state.siteAccessSites) await ext.storage.local.remove("siteAccessSites")
     if (hostname) setCurrentSiteSwitch(currentSiteIsOn(hostname, state))
-    siteAccessSummaryEl.textContent = hosts.length
-        ? `${hosts.length} saved choice${hosts.length === 1 ? "" : "s"}`
-        : "No saved choices"
+    siteAccessAction.disabled = !hostname || (currentSiteAccessMode(hostname, state) === "default"
+        && !state.enabledUnsupportedSites.includes(hostname))
+    siteAccessSummaryEl.textContent = hosts.length ? String(hosts.length) : "None"
     siteAccessListEl.replaceChildren(...hosts.map(host => {
         const on = currentSiteAccessMode(host, state) === "on"
         const row = document.createElement("div")
@@ -236,7 +241,7 @@ async function renderSiteAccess() {
         remove.addEventListener("click", async () => {
             remove.disabled = true
             await setSiteAccessMode(host, "default")
-            siteAccessStatusEl.textContent = `${host} now uses the website default`
+            showSiteAccessStatus(`${host} now uses the website default`)
             await renderSiteAccess()
         })
         row.append(main, remove)
@@ -244,26 +249,36 @@ async function renderSiteAccess() {
     }))
 }
 
-async function toggleDefaultAccess(next, control) {
+defaultSiteAccessBtn.addEventListener("click", async () => {
+    const next = !siteAccessDefault
     if (next && !await hasAllSitesPermission()) {
         showOnboardingPermissionPrompt("default-access")
         return
     }
-    control.disabled = true
+    const restoreFocus = document.activeElement === defaultSiteAccessBtn
+    defaultSiteAccessBtn.disabled = true
     try { await setDefaultSiteAccess(next) }
-    finally { control.disabled = false }
-}
-
-defaultAccessModeBtns.forEach(button => button.addEventListener("click", async () => {
-    await toggleDefaultAccess(button.dataset.defaultAccess === "on", button)
-}))
-
-defaultSiteAccessBtn.addEventListener("click", async () => {
-    await toggleDefaultAccess(!siteAccessDefault, defaultSiteAccessBtn)
+    finally {
+        defaultSiteAccessBtn.disabled = false
+        if (restoreFocus && document.activeElement === document.body) defaultSiteAccessBtn.focus()
+    }
 })
 
-toggleSiteBtn.addEventListener("click", async () => {
-    toggleSiteBtn.disabled = true
-    try { await setCurrentSiteAccess(!isOn(toggleSiteBtn)) }
-    finally { toggleSiteBtn.disabled = !hostname }
+async function changeCurrentSiteAccess(mode) {
+    if (toggleSiteBtn.getAttribute("aria-busy") === "true") return
+    toggleSiteBtn.setAttribute("aria-busy", "true")
+    siteAccessAction.disabled = true
+    try { await setCurrentSiteAccess(mode) }
+    catch (error) {
+        showSiteAccessStatus(errorText(error, "Could not change site access"), true)
+        await renderSiteAccess()
+    } finally {
+        toggleSiteBtn.removeAttribute("aria-busy")
+    }
+}
+
+toggleSiteBtn.addEventListener("click", () => changeCurrentSiteAccess(isOn(toggleSiteBtn) ? "off" : "on"))
+siteAccessAction.addEventListener("click", () => {
+    siteControls.hidePopover()
+    changeCurrentSiteAccess("default")
 })

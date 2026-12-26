@@ -1,55 +1,3 @@
-#save-bar {
-    position: sticky;
-    bottom: -4px;
-    background: linear-gradient(to top, var(--bg) 65%, transparent);
-    padding: 8px 0 5px;
-    margin-top: 8px
-}
-
-.save-actions {
-    display: flex;
-    gap: 0;
-}
-
-.save-actions button {
-    position: relative;
-    min-width: 0;
-}
-
-#discard-btn {
-    flex: 0 0 36%;
-    border-radius: var(--radius-sm) 0 0 var(--radius-sm);
-}
-
-#discard-btn:not(:disabled) {
-    color: var(--text);
-    background: var(--bg-elevated-2);
-    border-color: var(--text-tertiary);
-}
-
-#discard-btn:hover:not(:disabled) {
-    background: var(--border);
-    border-color: var(--text-secondary);
-}
-
-#save-btn {
-    flex: 1;
-    margin-left: -1px;
-    border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-}
-
-.save-actions button:disabled {
-    color: var(--text-tertiary);
-    background: var(--bg-elevated-2);
-    border-color: var(--border-soft);
-    opacity: .65;
-}
-
-.save-actions button:hover:not(:disabled),
-.save-actions button:focus-visible {
-    z-index: 1;
-}
-
 .settings-card {
     padding: 11px;
     background: var(--bg-elevated);
@@ -58,30 +6,91 @@
 }
 
 .settings-search {
-    display: grid;
-    gap: 6px;
+    position: relative;
+    display: flex;
+    align-items: center;
     margin-bottom: 9px;
+    color: var(--text-tertiary);
+}
+
+.settings-search > svg {
+    position: absolute;
+    left: 10px;
+    pointer-events: none;
+}
+
+.settings-search input[type=text] {
+    width: 100%;
+    min-height: 38px;
+    padding-inline: 36px 46px;
+}
+
+#clear-settings-search {
+    position: absolute;
+    right: 1px;
+    height: calc(100% - 2px);
+}
+
+#clear-settings-search[hidden],
+#panel-settings.is-searching :is(.settings-category, .popup-credit) {
+    display: none;
+}
+
+.settings-title,
+.settings-category-btn {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+}
+
+.settings-title svg,
+.settings-category-btn.is-active svg {
+    color: var(--accent-hover);
+}
+
+.settings-size-head,
+.settings-actions {
+    margin-top: 12px;
+}
+
+.settings-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    margin-top: 8px;
     color: var(--text-secondary);
-    font-size: 11.5px;
+    font-size: 12px;
+}
+
+.settings-row label,
+.settings-size-head .section-label {
+    color: var(--text-secondary);
+    font-size: 12.5px;
     font-weight: 600;
 }
 
-.settings-search input {
-    width: 100%;
+.settings-row select {
+    width: 48%;
+    font-size: 13px;
 }
 
-#emote-hover-template {
-    field-sizing: content;
+#emote-hover-template,
+#emote-hover-status {
     width: 100%;
-    min-height: 38px;
-    max-height: 112px;
     resize: none;
     overflow-y: auto;
     white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    scrollbar-gutter: stable;
+}
+
+#emote-hover-template {
+    height: 58px;
 }
 
 #emote-hover-status {
-    white-space: pre-wrap;
+    max-height: 3em;
 }
 
 .settings-category {
@@ -96,6 +105,7 @@
 }
 
 .settings-category-btn {
+    justify-content: center;
     min-height: 34px;
     padding: 7px 10px;
     color: var(--text-secondary);
@@ -121,8 +131,7 @@
 }
 
 .settings-search-summary {
-    min-height: 16px;
-    margin: 0 0 6px;
+    margin: 0 0 9px;
 }
 
 .settings-group[hidden],
@@ -275,7 +284,7 @@
 .site-access-row-main>div>span {
     margin: 2px 0 0;
     color: var(--text-tertiary);
-    font-size: 10.5px;
+    font-size: 11.5px;
 }
 
 .site-access-head {
@@ -347,7 +356,8 @@
     background: transparent;
     border: 0;
     border-radius: 5px;
-    font: 17px/1 inherit;
+    font-size: 17px;
+    line-height: 1;
     cursor: pointer;
 }
 
@@ -358,12 +368,9 @@
     outline: none;
 }
 
-.settings-copy {
-    margin: 7px 0 9px;
-}
 
 .settings-data-copy {
-    margin: 7px 0 9px;
+    margin: 7px 0 0;
     color: var(--text-secondary);
     font-size: 11px;
     line-height: 1.45;
@@ -407,10 +414,19 @@
     text-align: right;
 }
 
-footer {
-    margin-top: 2px;
-    font-size: 10px;
-    padding-bottom: 4px
+.popup-credit {
+    color: var(--text-tertiary);
+    padding: 4px 0 8px;
+    font-size: 11px;
+    line-height: 1.5;
+}
+
+.popup-credit span {
+    white-space: nowrap;
+}
+
+.popup-credit a {
+    text-underline-offset: 2px;
 }
 
 .hidden {
@@ -424,7 +440,7 @@ footer {
     display: flex;
     align-items: center;
     justify-content: center;
-    z-index: 50;
+    z-index: 90;
 }
 
 .confirm-overlay[hidden] {
@@ -432,7 +448,10 @@ footer {
 }
 
 .confirm-box {
-    width: min(280px, calc(100% - 32px));
+    width: min(320px, calc(100% - 32px));
+    max-height: calc(100% - 24px);
+    overflow-y: auto;
+    overflow-wrap: anywhere;
     background: var(--bg-elevated);
     border: 1px solid var(--border);
     border-radius: var(--radius);

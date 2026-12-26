@@ -39,17 +39,26 @@ function serializeComparableState(state) {
 }
 
 const isDirty = (serialized = serializeComparableState(draft)) => serialized !== savedSerialized
+let draftOperation = ""
+
+function renderDraftStatus(dirty) {
+    const state = draftOperation || (dirty ? "dirty" : "saved")
+    const label = {
+        dirty: "Unsaved",
+        saving: "Saving…",
+        discarding: "Discarding…",
+        saved: "Saved"
+    }[state]
+    saveBar.dataset.state = state
+    if (saveHintEl.textContent !== label) saveHintEl.textContent = label
+    saveBtn.disabled = discardBtn.disabled = state !== "dirty" || channelOperationState?.phase === "resolving"
+    saveBtn.setAttribute("aria-busy", String(state === "saving"))
+}
+
 function updateSaveBar() {
     const serialized = JSON.stringify(draft)
-    const dirty = isDirty(serializeComparableState(draft))
-    const lookupRunning = channelOperationState && channelOperationState.phase === "resolving"
-    saveBtn.disabled = !dirty || lookupRunning
-    discardBtn.disabled = !dirty || lookupRunning
-    saveHintEl.textContent = dirty
-        ? (lookupRunning
-            ? "A channel lookup is still running; your draft is safe if you close this popup"
-            : "Save to apply it or Discard to undo it")
-        : "Nothing to save yet"
+    const dirty = isDirty()
+    renderDraftStatus(dirty)
     if (popupReady) renderSettingsData()
 
     if (!popupReady) return
@@ -78,55 +87,61 @@ function updateSaveBar() {
 }
 
 async function saveDraft() {
-    if (!isDirty()) return
+    if (saveBtn.disabled || !isDirty()) return
     const submitted = cloneState(draft)
-    const submittedSerialized = JSON.stringify(submitted)
-    const submittedComparable = serializeComparableState(submitted)
-    saveBtn.disabled = true
-    saveBtn.textContent = "Saving..."
+    clearFeedback()
+    draftOperation = "saving"
+    renderDraftStatus(true)
 
     try {
         const result = await ext.runtime.sendMessage({ type: "SAVE_DRAFT", draft: submitted })
         if (!result || !result.success) throw new Error((result && result.error) || "Save failed.")
-        saved = submitted
-        savedSerialized = submittedComparable
-        lastPersistedDraft = submittedSerialized
-        syncDraftGlobals()
+        await syncStorageState()
         if (result.emotes) {
             setCount(result.emotes.length)
             setPopupEmote(result.emotes)
             renderEmoteBrowser()
             renderNotice()
         }
-        reloadWarningEl.textContent = result.warning || ""
+        if (result.warning) showFeedback(result.warning, true, "Warning")
     } catch (err) {
-        reloadWarningEl.textContent = errorText(err)
+        showFeedback(errorText(err), true, "Save failed")
     } finally {
-        saveBtn.textContent = "Save changes"
+        draftOperation = ""
         updateSaveBar()
     }
 }
 
 saveBtn.addEventListener("click", saveDraft)
 discardBtn.addEventListener("click", () => {
-    if (!isDirty()) return
+    if (discardBtn.disabled || !isDirty()) return
     showConfirm({
-        title: "Discard this draft?",
-        body: "This removes every unsaved channel and set change; saved settings and loaded emotes stay unchanged",
+        title: "Discard changes?",
+        body: "Your settings and channels will return to the last saved version.",
         actionLabel: "Discard changes",
         danger: true,
         onAction: async () => {
-            await ext.runtime.sendMessage({ type: "DISCARD_DRAFT" }).catch(() => { })
-            draft = cloneState(saved)
-            syncDraftGlobals()
-            lastPersistedDraft = JSON.stringify(draft)
-            channelOperationState = null
-            renderChannelStatus()
-            if (currentChannelId) closeManageView()
-            renderHome()
-            renderEmoteBrowser()
-            renderNotice()
-            updateSaveBar()
+            draftOperation = "discarding"
+            clearFeedback()
+            renderDraftStatus(true)
+            try {
+                const result = await ext.runtime.sendMessage({ type: "DISCARD_DRAFT" })
+                if (!result?.success) throw new Error(result?.error || "Could not discard changes.")
+                draft = cloneState(saved)
+                syncDraftGlobals()
+                lastPersistedDraft = JSON.stringify(draft)
+                channelOperationState = null
+                renderChannelStatus()
+                if (currentChannelId) closeManageView()
+                renderHome()
+                renderEmoteBrowser()
+                renderNotice()
+            } catch (err) {
+                showFeedback(errorText(err), true, "Discard failed")
+            } finally {
+                draftOperation = ""
+                updateSaveBar()
+            }
         }
     })
 })
@@ -135,7 +150,7 @@ reloadBtn.addEventListener("click", async () => { await triggerReload() })
 emoteSizeInput.addEventListener("change", () => {
     draft.emoteSize = cleanEmoteSize(emoteSizeInput.value)
     syncDraftGlobals()
-    emoteSizeStatusEl.textContent = `Emote size ${draft.emoteSize}x added to your draft!`
+    clearFeedback()
     updateSaveBar()
 })
 
@@ -143,7 +158,7 @@ async function triggerReload() {
     const originalContent = clone(reloadBtn)
     reloadBtn.textContent = "Reloading..."
     reloadBtn.disabled = true
-    reloadWarningEl.textContent = ""
+    clearFeedback()
 
     try {
         const res = await ext.runtime.sendMessage({ type: "RELOAD_EMOTES" })
@@ -153,9 +168,9 @@ async function triggerReload() {
             setPopupEmote(emotes)
             renderEmoteBrowser()
             renderNotice()
-            if (res.warning) reloadWarningEl.textContent = res.warning
-        } else reloadWarningEl.textContent = errorText(res && res.error)
-    } catch (err) { reloadWarningEl.textContent = errorText(err) }
+            showFeedback(res.warning || "Emotes reloaded", !!res.warning, res.warning ? "Warning" : "Reloaded")
+        } else showFeedback(errorText(res && res.error), true)
+    } catch (err) { showFeedback(errorText(err), true) }
 
     reloadBtn.replaceChildren(...originalContent)
     reloadBtn.disabled = false

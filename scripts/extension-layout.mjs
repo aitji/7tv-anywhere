@@ -41,5 +41,7 @@ export const popupStyles = [
     "css/settings.css",
     "css/browser.css",
     "css/onboarding.css",
+    "css/header.css",
+    "css/feedback.css",
     "css/responsive.css"
 ]

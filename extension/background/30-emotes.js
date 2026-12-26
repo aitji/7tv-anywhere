@@ -88,7 +88,7 @@ function cacheKey(customSet, channelSetting = {}) {
 let emoteFly = null
 async function reloadEmote() {
     if (emoteFly) return emoteFly
-    emoteFly = (async () => {
+    emoteFly = mutateDraft(async () => {
         const previous = await readEmoteState()
         const cachedCount = Array.isArray(previous.emoteSet) ? previous.emoteSet.length : 0
         await setEmoteLoadStatus(
@@ -112,7 +112,7 @@ async function reloadEmote() {
             })
             throw err
         }
-    })()
+    })
 
     try { return await emoteFly }
     finally { emoteFly = null }

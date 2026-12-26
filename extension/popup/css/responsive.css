@@ -1,33 +1,126 @@
-@media (max-width: 355px) {
-    body {
-        padding: 12px max(10px, env(safe-area-inset-right)) max(4px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+@media (min-width: 280px) and (max-width: 359px), (pointer: coarse), (hover: none) {
+    body:not(.onboarding-tab) {
+        width: clamp(280px, 100vw, 880px);
+        margin-inline: auto;
+        --gutter: clamp(10px, 3.6vw, 24px);
+        padding: max(10px, env(safe-area-inset-top)) max(var(--gutter), env(safe-area-inset-right))
+            max(4px, env(safe-area-inset-bottom)) max(var(--gutter), env(safe-area-inset-left));
     }
+}
 
-    .field-row {
-        align-items: stretch;
+@media (min-height: 200px) and (max-height: 599px), (pointer: coarse), (hover: none) {
+    body:not(.onboarding-tab) {
+        height: max(200px, 100dvh);
+        max-height: none;
+    }
+}
+
+@media (max-width: 355px) {
+    .card-top {
+        gap: 5px;
     }
 
     .field-row .btn-primary,
     .field-row .btn-secondary {
-        padding-inline: 11px;
+        padding-inline: 9px;
+    }
+
+    .browser-channel-actions {
+        grid-template-columns: 1fr;
+    }
+
+    #channels-summary,
+    .card-sub {
+        font-size: 11px;
+    }
+
+    .card-actions {
+        gap: 8px;
+    }
+
+    .card-actions .btn-secondary {
+        padding-inline: 8px;
     }
 }
 
-@media (pointer: coarse) {
-
-    button,
-    input[type=text],
-    textarea,
-    select {
-        min-height: 40px;
+@media (pointer: coarse), (hover: none) {
+    :root {
+        --channel-height: 177px;
+        --row-height: 62px;
     }
 
-    .switch {
-        min-height: 19px;
+    .popup button:not(.switch),
+    .popup input[type=text],
+    .popup select,
+    .check-row,
+    .confirm-overlay button,
+    .onboarding-nav button,
+    .onboarding-skip {
+        min-height: 44px;
+    }
+
+    .popup .status-dismiss,
+    .popup .card-icon-btn,
+    .popup .move-btn,
+    .settings-help-btn,
+    .btn-icon,
+    .site-access-remove,
+    .settings-help-x,
+    .notice-dismiss {
+        min-width: 44px;
+        min-height: 44px;
+        justify-content: center;
+        align-items: center;
+    }
+
+    .popup input[type=text],
+    .popup textarea {
+        font-size: 16px;
+    }
+
+    .popup input[type=text]::placeholder {
+        font-size: 13px;
+    }
+
+    .popup select,
+    .popup .btn-secondary,
+    .popup .btn-primary,
+    .popup .tab-btn,
+    .field>label:not(.check-row),
+    .section-label {
+        font-size: 14px;
+    }
+
+    .settings-data-copy,
+    .hint,
+    .emote-source-copy span,
+    .browser-channel-copy span {
+        font-size: 12px;
+    }
+
+    .emote-source-copy strong,
+    .browser-channel-copy strong {
+        font-size: 13px;
+    }
+
+    .popup .emote-source-action,
+    .popup .emote-group-action {
+        font-size: 11px;
+        padding-inline: 4px;
+    }
+
+    .switch::before {
+        content: "";
+        position: absolute;
+        width: 44px;
+        height: 44px;
+        right: -5px;
+        top: 50%;
+        transform: translateY(-50%);
     }
 
     .switch-sm {
-        min-height: 17px;
+        margin-inline: 4px;
     }
 
     .drag-handle {
@@ -38,31 +131,136 @@
         display: flex;
     }
 
+    .move-btn,
     .card-icon-btn {
-        min-width: 34px;
-        min-height: 34px;
-        justify-content: center;
+        align-self: center;
     }
 
-    .settings-category-btn,
-    .settings-help-btn,
-    .settings-help-x {
-        min-width: 40px;
-        min-height: 40px;
+    .card-top .move-controls {
+        order: 1;
+    }
+
+    .card-top .card-icon-btn {
+        order: 2;
+        margin-right: -8px;
+    }
+
+    .card-top {
+        min-height: 44px;
+    }
+
+    .card-top .move-controls:has(:disabled+:disabled) {
+        display: none;
+    }
+
+    input[type=range] {
+        height: 44px;
+        margin: 0;
+        background: transparent;
+        touch-action: pan-y;
+    }
+
+    input[type=range]:hover {
+        background: transparent;
+    }
+
+    input[type=range]::-webkit-slider-runnable-track {
+        height: 5px;
+        border-radius: 5px;
+        background: var(--border);
+    }
+
+    input[type=range]::-webkit-slider-thumb {
+        margin-top: -9px;
+        width: 23px;
+        height: 23px;
+    }
+
+    input[type=range]::-moz-range-thumb {
+        width: 20px;
+        height: 20px;
     }
 }
-@media (max-width: 320px) {
-    .site-mode-row {
-        align-items: stretch;
-        flex-direction: column;
-        gap: 5px;
+
+@media (min-width: 620px) and (pointer: coarse), (min-width: 620px) and (hover: none) {
+    :root {
+        --channel-height: 140px;
     }
 
-    .site-mode-row select {
-        width: 100%;
+    .settings-group:not([hidden]) {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        align-items: start;
+        gap: 14px;
+        margin-bottom: 14px;
     }
 
-    .site-mode-status {
-        margin-left: 0;
+    .settings-group>.field {
+        margin: 0;
+    }
+
+    #channel-cards .card {
+        display: grid;
+        grid-template-columns: 1fr 225px;
+        column-gap: 12px;
+        align-items: center;
+    }
+
+    #channel-cards .card-top,
+    #channel-cards .card-sub {
+        grid-column: 1 / -1;
+    }
+
+    .preview-strip :is(img, canvas) {
+        width: min(32px, calc((100% - 72px) / 10));
+        height: 32px;
+    }
+
+    .preview-strip {
+        gap: 8px;
+        height: 36px;
+    }
+}
+
+.browser-tools {
+    grid-template-columns: max-content 1fr;
+    align-items: center;
+    margin-bottom: 8px;
+}
+
+#browser-search,
+.browser-filter-row {
+    grid-column: 1 / -1;
+}
+
+.browser-filter-stack:not([hidden]) {
+    display: contents;
+}
+
+#browser-summary {
+    margin: 0;
+    grid-column: 1 / -1;
+}
+
+.browser-tools:has(.browser-filter-stack:not([hidden])) #browser-summary {
+    grid-column: 2;
+    text-align: right;
+}
+
+.browser-blocked-filter {
+    padding-left: 0;
+}
+
+@media (min-width: 620px) and (pointer: coarse), (min-width: 620px) and (hover: none) {
+    .browser-tools {
+        grid-template-columns: 1fr 1fr;
+    }
+
+    .browser-tools:has(.browser-filter-stack:not([hidden])) #browser-search {
+        grid-column: 1;
+    }
+
+    .browser-filter-row {
+        grid-column: 2;
     }
 }

@@ -41,8 +41,10 @@ async function resChannel(rQuery) {
 }
 
 async function channelRes(user) {
-    const ownSet = user.emote_sets || []
-    const set = (await Promise.all(ownSet.map(item => getSet(item.id)))).filter(Boolean)
+    const activeSetId = activeId(user)
+    const ids = new Set((user.emote_sets || []).map(item => item.id))
+    if (activeSetId) ids.add(activeSetId)
+    const set = (await Promise.all(Array.from(ids, id => getSet(id)))).filter(Boolean)
     const twitch = twitchIdentity(user)
 
     return {
@@ -55,7 +57,7 @@ async function channelRes(user) {
             twitchLogin: twitch.login
         },
         sets: set,
-        activeSetId: activeId(user)
+        activeSetId
     }
 }
 

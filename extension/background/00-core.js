@@ -14,6 +14,7 @@ const MAX_SUGGESTIONS = 25
 const MAIN_SET_REFRESH_MS = 24 * 60 * 60 * 1000
 const FETCH_TIMEOUT_MS = 12 * 1000
 const DEFAULT_EXCLUDED_EMOTE = Object.freeze(["1", "0", "TO"])
+const DEFAULT_CHANNEL_NAME = "vedal987"
 const DEFAULT_MATCH_PRIORITY = "channel"
 const DEFAULT_RENDER_MODE = "balanced"
 const DEFAULT_HOVER_TEMPLATE = "{original} ({emote}@{channel})"
@@ -220,7 +221,7 @@ async function doInit() {
     await setInitStatus("resolving-default", "Finding the default channel...")
 
     try {
-        const result = await resChannel("vedal987")
+        const result = await resChannel(DEFAULT_CHANNEL_NAME)
         if (!result || result.error)
             throw new Error((result && result.error) || "Default channel lookup failed")
 
@@ -307,11 +308,24 @@ async function doInit() {
 
 async function forceReinitialize() {
     if (isInitFly) await isInitFly.catch(() => { })
-    await ext.storage.local.remove([
-        "customSets", "channelSettings", "pendingDraft", "channelOperation",
-        "emoteSet", "getEmoteAt", "emoteSetSize", "emoteSetPartial", "emoteSetKey",
-        "lastReWarn", "emoteLoadStatus", "initStatus", "isInitDone"
-    ])
-    await initialize()
+    if (isInitChannelFly) await isInitChannelFly.catch(() => { })
+    const result = await resChannel(DEFAULT_CHANNEL_NAME)
+    if (result?.type !== "channel" || !result.activeSetId || !result.sets.some(set => set.id === result.activeSetId))
+        throw new Error(result?.error || "Couldn't load the default channel’s main 7TV set")
+
+    const sources = { customSets: [], channelSettings: {} }
+    applyResult(result, sources, [])
+    sources.channelSettings[result.channel.id].mainRefreshedAt = Date.now()
+    await mutateDraft(async () => {
+        await ext.storage.local.set({ ...sources, isInitDone: true })
+        await ext.storage.local.remove([
+            "pendingDraft", "channelOperation", "emoteSet", "getEmoteAt",
+            "emoteSetSize", "emoteSetPartial", "emoteSetKey", "lastReWarn", "emoteLoadStatus"
+        ])
+        emoteStateCache = null
+        setPreviewCache.clear()
+        await setInitStatus("ready", "Setup complete!", { finishedAt: Date.now() })
+    })
+    reloadEmote().catch(() => { })
     return { success: true }
 }

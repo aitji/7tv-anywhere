@@ -3,7 +3,7 @@
 
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>7TV Anywhere</title>
     <link rel="stylesheet" href="css/base.css">
     <link rel="stylesheet" href="css/notices.css">
@@ -12,62 +12,103 @@
     <link rel="stylesheet" href="css/settings.css">
     <link rel="stylesheet" href="css/browser.css">
     <link rel="stylesheet" href="css/onboarding.css">
+    <link rel="stylesheet" href="css/header.css">
+    <link rel="stylesheet" href="css/feedback.css">
     <link rel="stylesheet" href="css/responsive.css">
 </head>
 
 <body>
+    <div id="popup" class="popup" aria-busy="true" inert>
+    <div id="popup-scroll" class="popup-scroll">
     <header class="app-header">
-        <div class="brand">
-            <img src="../icons/icon.svg" alt="" aria-hidden="true" width="22" height="22" class="brand-icon">
-            <span class="brand-title">7TV Anywhere</span>
+        <div class="site-overview">
+            <img src="../icons/icon.svg" alt="" width="36" height="36" class="brand-icon">
+            <div class="site-identity">
+                <h1 class="site-label"><bdi dir="ltr" id="site-label">Current site</bdi></h1>
+                <div class="site-summary">
+                    7TV Anywhere <span id="site-state"></span>
+                    <button id="site-notices" type="button" popovertarget="notice-banner"
+                        aria-describedby="notice-text" hidden></button>
+                </div>
+            </div>
         </div>
-        <div id="default-access-mode" class="default-access-mode" role="group"
-            aria-label="Default website access">
-            <button type="button" data-default-access="on" title="Enable on all websites">On</button>
-            <button type="button" data-default-access="off" title="Disable by default">Off</button>
-        </div>
+        <button id="toggle-site" class="switch" type="button" role="switch" aria-checked="false"
+            aria-label="Use 7TV on this site" aria-describedby="site-render-mode-status">
+            <span class="switch-knob"></span>
+        </button>
+        <button type="button" id="site-controls-btn" class="header-action" popovertarget="site-controls"
+            title="Website controls" aria-label="Website controls">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M3 7h4m6 0h8M3 17h9m6 0h3" />
+                <circle cx="10" cy="7" r="3" /><circle cx="15" cy="17" r="3" />
+            </svg>
+        </button>
+
+        <section id="site-controls" popover="auto" aria-label="Website controls">
+            <div class="site-controls-head">
+                <strong id="controls-site">This site</strong>
+                <button type="button" class="header-action" popovertarget="site-controls"
+                    popovertargetaction="hide" aria-label="Close website controls">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+                </button>
+            </div>
+            <div class="site-option">
+                <label for="site-render-mode">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4m0-4h18" /></svg>
+                    Page scanning
+                </label>
+                <select id="site-render-mode" aria-describedby="site-render-mode-status">
+                    <option value="inherit" selected>Default</option>
+                    <option value="light">Light</option>
+                    <option value="balanced">Balanced</option>
+                    <option value="full">Full scan</option>
+                </select>
+            </div>
+            <button type="button" class="site-action" id="reset-picker-position" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.4 10a9 9 0 1 1 1.5 7" /></svg>
+                Reset picker position
+            </button>
+            <button type="button" class="site-action" id="site-access-action" disabled>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5q0 6 8 10 8-4 8-10V6ZM9 12l2 2 4-5" /></svg>
+                Use default access
+            </button>
+        </section>
     </header>
 
-    <section class="site-chip" aria-label="Current site controls">
-        <div class="site-main-row">
-            <svg class="icon" viewBox="0 0 16 16" fill="none">
-                <circle cx="8" cy="8" r="6.25" stroke="currentColor" stroke-width="1.3" />
-                <path
-                    d="M2 8h12M8 1.75c1.6 1.7 2.5 3.9 2.5 6.25S9.6 12.55 8 14.25C6.4 12.55 5.5 10.35 5.5 8S6.4 3.45 8 1.75Z"
-                    stroke="currentColor" stroke-width="1.1" />
-            </svg>
-            <span id="site-label" class="site-label">this site</span>
-            <button id="toggle-site" class="switch switch-sm" type="button" role="switch" aria-checked="false"
-                title="Enable on this website" aria-label="Enable on this website">
-                <span class="switch-knob"></span>
-            </button>
-        </div>
-        <div class="site-mode-row">
-            <label for="site-render-mode">Mode</label>
-            <select id="site-render-mode" title="Rendering mode for this site">
-                <option value="inherit" selected>Normal (follow default)</option>
-                <option value="light">Lighter</option>
-                <option value="balanced">Balanced</option>
-                <option value="full">Full page scan</option>
-            </select>
-        </div>
-        <span id="site-render-mode-status" class="hint site-mode-status" role="status"></span>
-    </section>
-
-    <div id="notice-banner" class="notice-banner hidden" role="status" aria-live="polite">
+    <div id="notice-banner" class="notice-banner" popover="auto" role="region" aria-label="Site and extension notices">
         <span id="notice-text" class="notice-lines"></span>
+        <button type="button" class="notice-close" popovertarget="notice-banner" popovertargetaction="hide"
+            aria-label="Close notices" title="Close"></button>
     </div>
 
-    <nav class="tab-bar" role="tablist">
-                <button id="tab-emotes" class="tab-btn is-active" data-tab="emotes" role="tab"
-                    aria-selected="true" aria-controls="panel-emotes" tabindex="0">Emotes</button>
-                <button id="tab-browser" class="tab-btn" data-tab="browser" role="tab" aria-selected="false"
-                    aria-controls="panel-browser" tabindex="-1">Browse</button>
-                <button id="tab-settings" class="tab-btn" data-tab="settings" role="tab" aria-selected="false"
-                    aria-controls="panel-settings" tabindex="-1">Settings</button>
+    <nav class="tab-bar" role="tablist" aria-label="7TV Anywhere">
+        <button id="tab-emotes" class="tab-btn is-active" data-tab="emotes" role="tab"
+            aria-selected="true" aria-controls="panel-emotes" tabindex="0">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.25" />
+                <path d="M9 9v1m6-1v1m-7 4a4.7 4.7 0 0 0 8 0" />
+            </svg>
+            Emotes
+        </button>
+        <button id="tab-browser" class="tab-btn" data-tab="browser" role="tab" aria-selected="false"
+            aria-controls="panel-browser" tabindex="-1">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="9.25" />
+                <path d="m16.4 7.6-2.7 6.1-6.1 2.7 2.7-6.1Z" />
+            </svg>
+            Browse
+        </button>
+        <button id="tab-settings" class="tab-btn" data-tab="settings" role="tab" aria-selected="false"
+            aria-controls="panel-settings" tabindex="-1">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="m9.5 4 .6-2h3.8l.6 2 2.1 1.2 2.1-.4 2 3.4-1.5 1.6v4.4l1.5 1.6-2 3.4-2.1-.4-2.1 1.2-.6 2h-3.8l-.6-2-2.1-1.2-2.1.4-2-3.4 1.5-1.6V9.8L3.3 8.2l2-3.4 2.1.4Z" />
+                <circle cx="12" cy="12" r="3.3" />
+            </svg>
+            Settings
+        </button>
     </nav>
 
-    <main class="tab-panels">
+    <main class="tab-panels" id="tab-panels">
         <!-- EMOTES TAB -->
         <section id="panel-emotes" class="tab-panel" role="tabpanel" aria-labelledby="tab-emotes" tabindex="0">
 
@@ -75,97 +116,83 @@
                 <section class="field">
                     <label for="channel-query">Add a channel or set</label>
                     <div class="field-row">
-                        <input type="text" id="channel-query" placeholder="Twitch username, 7TV link, or ID">
+                        <input type="text" id="channel-query" placeholder="Twitch name or 7TV link / ID">
                         <button id="find-sets" class="btn-primary">Find</button>
-                    </div>
-                    <div id="channel-status" class="channel-status hidden" role="status" aria-live="polite">
-                        <span id="channel-status-spinner" class="status-spinner" aria-hidden="true" hidden></span>
-                        <span id="find-hint"></span>
-                        <button id="channel-status-dismiss" class="status-dismiss" type="button"
-                            aria-label="Dismiss channel status" title="Dismiss" hidden>×</button>
                     </div>
                 </section>
 
                 <section class="field">
                     <div class="section-head">
-                        <span class="section-label">Active channels</span>
+                        <span class="section-label">Channels</span>
                         <span class="hint" id="channels-summary"></span>
                     </div>
-                    <div id="channel-cards" class="card-list"></div>
+                    <div id="channel-cards" class="card-list" aria-busy="true" aria-label="Channels"></div>
                     <p class="empty-state" id="channels-empty">
-                        No channels are configured yet, add a Twitch channel or 7TV set above
+                        Add a Twitch channel or 7TV set above to see its emotes here.
                     </p>
                 </section>
             </div>
 
             <!-- manage-channel- -->
             <div id="view-manage" class="stack" hidden>
-                <button id="back-btn" class="btn-back">
-                    <svg class="icon" viewBox="0 0 16 16" fill="none">
-                        <path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"
-                            stroke-linejoin="round" />
-                    </svg>
-                    Back
-                </button>
-
                 <div class="manage-head">
-                    <h2 id="manage-channel-title"></h2>
-                    <button id="hard-reload-channel" class="btn-icon" title="Hard reload this channel's sets from 7TV">
-                        <svg class="icon" viewBox="0 0 16 16" fill="none">
+                    <button id="back-btn" class="btn-icon" type="button" aria-label="Back to channels" title="Back to channels">
+                        <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                            <path d="M10 3 5 8l5 5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
+                    <div class="manage-heading">
+                        <h2 id="manage-channel-title"></h2>
+                        <span class="hint" id="manage-channel-summary"></span>
+                    </div>
+                    <button class="settings-help-btn" type="button" data-settings-help="channel" aria-label="Channel help">?</button>
+                    <button id="hard-reload-channel" class="btn-icon" type="button" title="Reset to the main 7TV set and enable Twitch emotes" aria-label="Reset to the main 7TV set and enable Twitch emotes">
+                        <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
                             <path d="M13.5 8a5.5 5.5 0 1 1-1.66-3.94M13.5 2v3.5H10" stroke="currentColor"
                                 stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
                         </svg>
                     </button>
                 </div>
-                <span class="hint" id="manage-channel-summary"></span>
-                <span class="hint" id="manage-channel-status"></span>
 
-                <section class="field toggle-card">
-                    <label class="check-row">
+                <section class="toggle-card" aria-label="Channel emotes">
+                    <label class="check-row channel-option">
+                        <span id="main-provider" aria-hidden="true"></span>
+                        <span class="option-copy">Follow main set
+                            <span class="hint" id="always-main-active"></span>
+                        </span>
+                        <span class="channel-samples" id="main-samples" aria-hidden="true"></span>
                         <input type="checkbox" id="always-main-toggle">
-                        <span>Always use main channel emote set</span>
                     </label>
-                    <span class="hint">Follows whatever set the channel currently has equipped on 7TV (checked once a
-                        day). While on, sets below can't be toggled individually.</span>
-                    <div id="always-main-active" class="callout" hidden></div>
-                    <button id="refresh-main-now" class="btn-secondary btn-full">
-                        <svg class="icon" viewBox="0 0 16 16" fill="none">
-                            <path d="M13.5 8a5.5 5.5 0 1 1-1.66-3.94M13.5 2v3.5H10" stroke="currentColor"
-                                stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        Refresh now
-                    </button>
-                </section>
-
-                <section id="twitch-emote-card" class="field toggle-card">
-                    <label class="check-row">
+                    <label id="twitch-emote-card" class="check-row channel-option">
+                        <span id="twitch-provider" aria-hidden="true"></span>
+                        <span class="option-copy">Twitch emotes</span>
+                        <span class="channel-samples" id="twitch-samples" aria-hidden="true"></span>
                         <input type="checkbox" id="twitch-emote-toggle" checked>
-                        <span>Include Twitch channel emotes</span>
                     </label>
-                    <span class="hint">Adds the channel's follower, subscriber, and Bits emotes alongside its 7TV
-                        sets. No Twitch sign-in is needed.</span>
                 </section>
 
-                <span class="hint error" id="manage-overlap-warning" hidden></span>
-
+                <div id="set-follow-guide">
+                    <span id="set-follow-reason" role="status"></span>
+                    <button id="set-follow-action" type="button"></button>
+                </div>
                 <div id="manage-set-list" class="card-list"></div>
             </div>
         </section>
 
         <!-- BROWSER TAB -->
         <section id="panel-browser" class="tab-panel" role="tabpanel" aria-labelledby="tab-browser" tabindex="0" hidden>
-            <p id="browser-intro" class="tab-intro">Choose a channel, then browse the emotes loaded from its sets</p>
+            <p id="browser-intro" class="sr-only">Browse every loaded emote, or narrow the list by channel</p>
 
             <div class="browser-mode" role="tablist" aria-label="Browse mode">
-                <button id="browser-mode-channels" class="browser-mode-btn is-active" type="button" role="tab"
-                    aria-selected="true">Channels</button>
-                <button id="browser-mode-emotes" class="browser-mode-btn" type="button" role="tab"
-                    aria-selected="false">All emotes</button>
+                <button id="browser-mode-emotes" class="browser-mode-btn is-active" type="button" role="tab"
+                    aria-selected="true">All emotes</button>
+                <button id="browser-mode-channels" class="browser-mode-btn" type="button" role="tab"
+                    aria-selected="false" tabindex="-1">Channels</button>
             </div>
 
             <section class="field browser-tools">
-                <input type="text" id="browser-search" placeholder="Search loaded channels...">
-                <div id="browser-emote-filters" class="browser-filter-stack" hidden>
+                <input type="text" id="browser-search" aria-describedby="browser-intro" aria-label="Search channels or emotes" placeholder="Search emote names...">
+                <div id="browser-emote-filters" class="browser-filter-stack">
                     <div class="browser-filter-row">
                         <select id="browser-channel-filter" aria-label="Filter by channel">
                             <option value="all">All channels</option>
@@ -176,7 +203,7 @@
                     </div>
                     <label class="check-row browser-blocked-filter">
                         <input type="checkbox" id="browser-blocked-only">
-                        <span>Show blocked emotes only</span>
+                        <span>Blocked only</span>
                     </label>
                 </div>
                 <span id="browser-summary" class="hint"></span>
@@ -184,132 +211,131 @@
 
             <div id="browser-set-preview" class="browser-set-preview" hidden>
                 <div class="browser-set-preview-copy">
-                    <strong id="browser-set-preview-title">Previewing a disabled set</strong>
-                    <span id="browser-set-preview-copy">Preview emotes are read-only until this set is enabled and
-                        saved</span>
+                    <strong id="browser-set-preview-title"></strong>
+                    <span id="browser-set-preview-copy"></span>
                 </div>
                 <button id="browser-set-preview-action" class="btn-primary btn-compact" type="button">Enable
                     set</button>
             </div>
 
-            <div id="browser-list" class="card-list emote-browser-list"></div>
+            <div id="browser-list" class="card-list emote-browser-list" aria-busy="true"></div>
             <p id="browser-empty" class="empty-state" hidden>No matching channels</p>
         </section>
 
         <!-- SETTINGS TAB -->
         <section id="panel-settings" class="tab-panel" role="tabpanel" aria-labelledby="tab-settings" tabindex="0" hidden>
-            <label class="settings-search" for="settings-search">
-                <span>Search settings</span>
-                <input type="text" id="settings-search" placeholder="Try overlay, hover, mobile..." autocomplete="off">
-            </label>
+            <div class="settings-search">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" /></svg>
+                <input type="text" id="settings-search" aria-label="Search settings" placeholder="Search settings" autocomplete="off">
+                <button id="clear-settings-search" class="header-action" type="button" aria-label="Clear search" hidden>
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 12 12M6 18 18 6" /></svg>
+                </button>
+            </div>
+            <span id="settings-search-summary" class="hint settings-search-summary" role="status"></span>
             <div class="settings-category" role="tablist" aria-label="Settings section">
                 <button class="settings-category-btn is-active" type="button" data-settings-group="emotes"
-                    role="tab" aria-selected="true">Emotes</button>
+                    role="tab" aria-selected="true">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="12" cy="12" r="9.25" />
+                        <path d="M9 9v1m6-1v1m-7 4a4.7 4.7 0 0 0 8 0" />
+                    </svg>
+                    Emotes
+                </button>
                 <button class="settings-category-btn" type="button" data-settings-group="extension"
-                    role="tab" aria-selected="false">Extension</button>
+                    role="tab" aria-selected="false">
+                    <svg viewBox="0 0 24 24" aria-hidden="true">
+                        <path d="M4 5h6a2.5 2.5 0 1 1 5 0h5v5a2.5 2.5 0 1 1 0 5v5h-6a2.5 2.5 0 1 0-5 0H4v-5a2.5 2.5 0 1 0 0-5Z" />
+                    </svg>
+                    Extension
+                </button>
             </div>
-            <p id="settings-search-summary" class="hint settings-search-summary" role="status"></p>
 
             <div class="settings-group" data-settings-panel="emotes">
-                <p class="tab-intro">Control how emotes match, render, overlay, and explain themselves on hover</p>
-
                 <section class="field settings-card" data-setting-card
                     data-search="render size scale performance speed cpu page scan mobile reload refresh">
                     <div class="settings-card-head">
-                        <span class="section-label">Rendering</span>
+                        <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V4h5m8 0h5v4m0 8v4h-5m-8 0H3v-4m0-4h18" /></svg>Rendering</span>
                         <button class="settings-help-btn" type="button" data-settings-help="rendering"
                             aria-label="Rendering help">?</button>
                     </div>
-                    <label class="settings-label" for="render-mode">Page scanning</label>
-                    <select id="render-mode">
-                        <option value="light">Light, prioritize new text</option>
-                        <option value="balanced" selected>Balanced, recommended</option>
-                        <option value="full">Full, scan more page content</option>
-                    </select>
-                    <p class="hint settings-copy">Use Light on slower phones. Full can find emotes inside more complex
-                        pages, with higher CPU use</p>
-                    <span id="render-mode-status" class="hint" role="status"></span>
+                    <div class="settings-row">
+                        <label for="render-mode">Page scanning</label>
+                        <select id="render-mode">
+                            <option value="light">Light</option>
+                            <option value="balanced" selected>Balanced</option>
+                            <option value="full">Full scan</option>
+                        </select>
+                    </div>
 
                     <div class="section-head settings-size-head">
                         <label class="section-label" for="emote-size">Emote size</label>
                         <span id="emote-size-value" class="size-value">2x</span>
                     </div>
                     <input type="range" id="emote-size" min="1" max="4" value="2">
-                    <span id="emote-size-status" class="hint" role="status"></span>
 
-                    <button id="reload-emotes" class="btn-secondary btn-full">
-                        <svg class="icon" viewBox="0 0 16 16" fill="none">
-                            <path d="M13.5 8a5.5 5.5 0 1 1-1.66-3.94M13.5 2v3.5H10" stroke="currentColor"
-                                stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
-                        </svg>
-                        Reload emotes
-                    </button>
-                    <span class="hint" id="emote-count"></span>
-                    <span class="hint error" id="reload-warning"></span>
+                    <div class="settings-row">
+                        <span id="emote-count"></span>
+                        <button id="reload-emotes" class="btn-secondary" aria-label="Reload emotes">
+                            <svg class="icon" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                                <path d="M13.5 8a5.5 5.5 0 1 1-1.66-3.94M13.5 2v3.5H10" stroke="currentColor"
+                                    stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round" />
+                            </svg>
+                            Reload
+                        </button>
+                    </div>
                 </section>
 
                 <section class="field settings-card" data-setting-card
                     data-search="match matching name case sensitive duplicate priority channel order overlap">
                     <div class="settings-card-head">
-                        <span class="section-label">Name matching</span>
+                        <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 19 9 5l6 14M5 15h8m3-4h5v8h-3a2 2 0 0 1 0-4h3" /></svg>Name matching</span>
                         <button class="settings-help-btn" type="button" data-settings-help="matching"
                             aria-label="Name matching help">?</button>
                     </div>
                     <label class="check-row settings-check-row">
                         <input type="checkbox" id="case-sensitive">
-                        <span>Require exact letter case</span>
+                        <span>Match case</span>
                     </label>
-                    <p class="hint settings-copy">Off: <b>letsgo</b> may match <b>LETSGO</b>. On: only the exact name
-                        matches</p>
-                    <span id="case-sensitive-status" class="hint" role="status"></span>
 
                     <label class="settings-label" for="match-priority">Duplicate emote names</label>
                     <select id="match-priority">
-                        <option value="channel" selected>Prefer higher channel and set</option>
-                        <option value="case">Prefer closest letter case</option>
+                        <option value="channel" selected>Channel and set order</option>
+                        <option value="case">Closest letter case</option>
                     </select>
-                    <p class="hint settings-copy">Used only when more than one loaded emote has the same name</p>
-                    <span id="match-priority-status" class="hint" role="status"></span>
                 </section>
 
                 <section class="field settings-card" data-setting-card
                     data-search="overlay stack zero width zerowidth text word widealert connect adjacent gap spacing twitch">
                     <div class="settings-card-head">
-                        <span class="section-label">Overlays and spacing</span>
+                        <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m2 8 10-5 10 5-10 5Zm0 4 10 5 10-5M2 16l10 5 10-5" /></svg>Overlays and spacing</span>
                         <button class="settings-help-btn" type="button" data-settings-help="overlays"
                             aria-label="Overlay help">?</button>
                     </div>
                     <label class="check-row settings-check-row">
                         <input type="checkbox" id="zero-width-emote" checked>
-                        <span>Stack 7TV overlay emotes</span>
+                        <span>Stack overlays</span>
                     </label>
-                    <p class="hint settings-copy">Draws a zero-width emote over the emote before it. Spaces between
-                        emotes are accepted</p>
-                    <span id="zero-width-emote-status" class="hint" role="status"></span>
 
                     <label class="check-row settings-check-row">
                         <input type="checkbox" id="zero-width-text">
-                        <span>Allow overlays on text</span>
+                        <span>Overlay text (experimental)</span>
                     </label>
-                    <p class="hint settings-copy">Experimental. A standalone overlay uses no text width and may cover
-                        nearby letters, like Twitch chat</p>
-                    <span id="zero-width-text-status" class="hint" role="status"></span>
                 </section>
 
                 <section class="field settings-card" data-setting-card
-                    data-search="hover card tooltip title popup delay template original emote channel name">
+                    data-search="hover card tooltip title popup delay template placeholders original emote channel name">
                     <div class="settings-card-head">
-                        <span class="section-label">Hover details</span>
+                        <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3v16l4.5-4 3.5 6 3-2-3.5-6H19ZM15 6l2-3m1 6 4-1" /></svg>Hover details</span>
                         <button class="settings-help-btn" type="button" data-settings-help="hover"
                             aria-label="Hover details help">?</button>
                     </div>
                     <label class="settings-label" for="emote-hover-style">Hover display</label>
                     <select id="emote-hover-style">
                         <option value="card" selected>7TV-style card</option>
-                        <option value="title">Small browser tooltip</option>
+                        <option value="title">Browser tooltip</option>
                     </select>
 
-                    <label class="settings-label" for="emote-hover-layout">Card preview position</label>
+                    <label class="settings-label" for="emote-hover-layout">Preview position</label>
                     <select id="emote-hover-layout">
                         <option value="right" selected>Right of details</option>
                         <option value="left">Left of details</option>
@@ -320,10 +346,9 @@
                     <label class="settings-label" for="emote-hover-template">Displayed text</label>
                     <textarea id="emote-hover-template" maxlength="400" rows="1"
                         spellcheck="false">{original} ({emote}@{channel})</textarea>
-                    <p class="hint settings-copy">Placeholders: <b>{original}</b>, <b>{emote}</b>, <b>{channel}</b></p>
 
                     <div class="section-head settings-size-head">
-                        <label class="section-label" for="emote-hover-delay">Wait before showing</label>
+                        <label class="section-label" for="emote-hover-delay">Hover delay</label>
                         <span id="emote-hover-delay-value" class="size-value">350 ms</span>
                     </div>
                     <input type="range" id="emote-hover-delay" min="0" max="1500" step="50" value="350">
@@ -333,86 +358,75 @@
                 <section class="field settings-card" data-setting-card
                     data-search="picker search magnifying favorites frequently used layout sidebar tabs horizontal vertical">
                     <div class="settings-card-head">
-                        <span class="section-label">In-page picker</span>
+                        <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 10a7 7 0 1 1-14 0 7 7 0 0 1 14 0Zm-2 5 6 6M7 11q3 4 6 0M8 8v.3m4-.3v.3" /></svg>In-page picker</span>
                         <button class="settings-help-btn" type="button" data-settings-help="picker"
                             aria-label="In-page picker help">?</button>
                     </div>
                     <label class="check-row settings-check-row">
                         <input type="checkbox" id="picker-enabled" checked>
-                        <span>Show the picker beside focused text fields</span>
+                        <span>Show picker</span>
                     </label>
                     <label class="settings-label" for="picker-layout">Category layout</label>
                     <select id="picker-layout">
                         <option value="sidebar" selected>Vertical sidebar</option>
                         <option value="tabs">Horizontal tabs</option>
                     </select>
-                    <p class="hint settings-copy">Favorites, frequently used emotes, Global 7TV, then your enabled channels</p>
-                    <button id="reset-picker-position" class="btn-secondary btn-full" type="button">Reset button position for this website</button>
-                    <span id="picker-status" class="hint" role="status"></span>
                 </section>
             </div>
 
             <div class="settings-group" data-settings-panel="extension" hidden>
-                <p class="tab-intro">Updates, site compatibility, backups, and local extension data</p>
-
                 <section class="field settings-card" data-setting-card
                     data-search="site access websites permission optional all urls default enabled disabled">
                     <div class="settings-card-head">
-                        <span class="section-label">Website access</span>
+                        <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v5q0 6 8 10 8-4 8-10V6ZM9 12l2 2 4-5" /></svg>Website access</span>
                         <button class="settings-help-btn" type="button" data-settings-help="site-access"
                             aria-label="Website access help">?</button>
                     </div>
                     <button id="default-site-access" class="site-access-default-row" type="button" role="switch"
-                        aria-checked="false" title="Enable on websites by default">
+                        aria-checked="false">
                         <div>
-                            <strong>Enable on websites by default</strong>
-                            <p>Recommended: render and pick emotes anywhere</p>
+                            <strong>On by default</strong>
+                            <p>Except saved sites</p>
                         </div>
                         <span class="switch switch-sm" aria-hidden="true">
                             <span class="switch-knob"></span>
                         </span>
                     </button>
-                    <p class="hint settings-copy">If you keep this off, turn on each website's switch manually and approve that site's browser permission.</p>
-                    <span id="site-access-status" class="hint" role="status"></span>
                     <div class="section-head site-access-head">
-                        <span class="settings-label">Website choices</span>
+                        <span class="settings-label">Saved websites</span>
                         <span id="site-access-summary" class="hint inline-hint"></span>
                     </div>
-                    <p class="hint site-access-privacy">Only sites you explicitly enable or disable are saved. Opening a site is never added here.</p>
+                    <p class="hint site-access-privacy">Only your changes appear here.</p>
                     <div id="site-access-list" class="site-access-list"></div>
                 </section>
 
                 <section class="field settings-card" data-setting-card
-                    data-search="site compatibility rules supported unsupported refresh maintainer">
+                    data-search="site compatibility rules supported unsupported refresh maintainer notes recommendations">
                     <div class="settings-card-head">
-                        <span class="section-label">Maintainer guidance</span>
+                        <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 1 0 18 9 9 0 1 1 0-18Zm0 8v5m0-9v.3" /></svg>Maintainer guidance</span>
                         <button class="settings-help-btn" type="button" data-settings-help="guidance"
                             aria-label="Maintainer guidance help">?</button>
                     </div>
                     <label class="check-row settings-check-row">
                         <input type="checkbox" id="maintainer-guidance" checked>
-                        <span>Download compatibility notes and recommendations</span>
+                        <span>Download site rules</span>
                     </label>
-                    <p class="hint settings-copy">Turn this off to stop background requests for maintainer guidance.</p>
                     <p id="site-rules-summary" class="settings-data-copy"></p>
                     <button id="refresh-site-rules" class="btn-secondary btn-full">Refresh site rules</button>
-                    <span id="site-rules-status" class="hint" role="status"></span>
                 </section>
 
                 <section class="field settings-card" data-setting-card
                     data-search="backup restore export import settings json transfer">
-                    <span class="section-label">Backup and restore</span>
-                    <p class="hint settings-copy">Exports extension settings only, with no browsing data</p>
+                    <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v5H3Zm2 5v11h14V9m-9 5h4" /></svg>Backup and restore</span>
                     <div class="settings-actions">
                         <button id="export-settings" class="btn-secondary">Export</button>
                         <button id="import-settings" class="btn-secondary">Import</button>
                     </div>
-                    <span id="settings-status" class="hint" role="status"></span>
                 </section>
 
                 <section class="field settings-card" data-setting-card
                     data-search="extension data storage version loaded configured blocked draft performance">
-                    <span class="section-label">Extension data</span>
+                    <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6a9 3 0 1 0 18 0 9 3 0 1 0-18 0Zm0 0v12a9 3 0 0 0 18 0V6M3 12a9 3 0 0 0 18 0" /></svg>Extension data</span>
                     <div class="settings-data-list">
                         <div><span>Version</span><strong id="data-version"></strong></div>
                         <div><span>Loaded</span><strong id="data-emotes"></strong></div>
@@ -427,34 +441,67 @@
 
                 <section class="field settings-card" data-setting-card
                     data-search="setup recovery reset reinitialize clear stuck default onboarding preferences wizard">
-                    <span class="section-label">Setup recovery</span>
-                    <p class="hint settings-copy">Clear a stuck setup and rebuild the default channel configuration</p>
-                    <button id="run-onboarding" class="btn-secondary btn-full">Run onboarding again</button>
-                    <button id="force-reinitialize" class="btn-danger btn-full">Force reinitialize</button>
+                    <span class="section-label settings-title"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4v6h6M3.4 10a9 9 0 1 1 1.5 7M12 8v5l3 2" /></svg>Setup recovery</span>
+                    <button id="run-onboarding" class="btn-secondary btn-full">Run setup again</button>
+                    <button id="force-reinitialize" class="btn-danger btn-full">Reset channels</button>
                 </section>
             </div>
 
-            <p id="settings-empty" class="empty-state" hidden>No settings match that search</p>
+            <p id="settings-empty" class="empty-state" role="status" hidden>No settings match that search</p>
+            <footer class="popup-credit">
+                Developed by <a href="https://aitji.xyz">@aitji</a> · <span>Swarm Property · All rights reserved.</span>
+            </footer>
         </section>
     </main>
-
-    <div id="save-bar">
-        <div class="save-actions">
-            <button id="discard-btn" class="btn-secondary" disabled>Discard</button>
-            <button id="save-btn" class="btn-primary" disabled>Save changes</button>
-        </div>
-        <span class="hint" id="save-hint">Nothing to save yet</span>
     </div>
 
-    <footer>
-        <span>Developed by <a href="https://aitji.xyz">@aitji</a> · Swarm Property · All rights reserved.</span>
-    </footer>
+    <div id="save-bar" data-state="loading">
+        <div class="status-area">
+            <div class="draft-status" role="status">
+                <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <path d="m2.5 8.5 3.5 3.4 7.5-8" pathLength="1" />
+                </svg>
+                <span class="status-spinner" aria-hidden="true"></span>
+                <span id="save-hint"></span>
+            </div>
+            <div id="channel-status" class="channel-status hidden">
+                <span id="find-hint" class="sr-only" role="status"></span>
+                <button id="channel-preview" type="button" class="status-preview" popovertarget="status-detail"
+                    aria-describedby="find-hint"></button>
+                <span id="channel-status-spinner" class="status-spinner" aria-hidden="true" hidden></span>
+                <button id="channel-status-dismiss" class="status-dismiss" type="button"
+                    aria-label="Dismiss channel status" title="Dismiss" hidden></button>
+            </div>
+            <div id="feedback" hidden>
+                <span id="site-render-mode-status" class="sr-only" role="status"></span>
+                <span id="action-status" class="sr-only" role="status"></span>
+                <button id="feedback-preview" type="button" class="status-preview" popovertarget="status-detail"></button>
+                <button id="feedback-dismiss" type="button" class="status-dismiss"
+                    aria-label="Dismiss message" title="Dismiss"></button>
+            </div>
+        </div>
+        <div class="save-actions">
+            <button id="discard-btn" type="button" class="btn-secondary" disabled>Discard</button>
+            <button id="save-btn" type="button" class="btn-primary" aria-label="Save changes" disabled>
+                Save
+            </button>
+        </div>
+    </div>
+    <div id="status-detail" class="notice-banner" popover="auto" role="region" aria-label="Full message">
+        <div id="status-detail-text" role="status"></div>
+        <button type="button" class="notice-close" popovertarget="status-detail" popovertargetaction="hide"
+            aria-label="Close details" title="Close"></button>
+    </div>
+    </div>
+    <div id="startup-error" hidden role="alert">
+        <p>Couldn’t load your settings. Reopen the popup or try again.</p>
+        <button type="button" class="btn-primary">Try again</button>
+    </div>
 
     <div id="browser-set-overlay" class="confirm-overlay" hidden>
         <div class="confirm-box browser-set-picker" role="dialog" aria-modal="true"
             aria-labelledby="browser-set-overlay-channel">
-            <div class="confirm-title">Hold on!</div>
-            <div id="browser-set-overlay-channel" class="confirm-body browser-set-picker-channel"></div>
+            <div id="browser-set-overlay-channel" class="confirm-title browser-set-picker-channel"></div>
             <div id="browser-set-overlay-warning" class="browser-set-picker-warning"></div>
             <div id="browser-set-overlay-list" class="browser-set-picker-list"></div>
             <div class="browser-set-picker-actions">

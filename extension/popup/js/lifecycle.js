@@ -4,11 +4,13 @@ async function init() {
     currentTabId = tabInfo.id
     currentTabUrl = tabInfo.url
     hostname = tabInfo.hostname
-    if (hostname) siteLabel.textContent = hostname
-    else {
+    if (hostname) {
+        siteLabel.textContent = siteLabel.title = hostname
+        $("controls-site").textContent = hostname
+    } else {
         toggleSiteBtn.disabled = true
-        resetPickerPositionBtn.disabled = true
-        siteLabel.textContent = "this site"
+        siteLabel.textContent = "No website"
+        $("controls-site").textContent = "Unavailable here"
     }
     const verdict = tabInfo.url
         ? await getVerdict(tabInfo.url)
@@ -19,27 +21,20 @@ async function init() {
     renderNotice()
 
     const appState = await appStatePromise
+    const stored = await ext.storage.local.get([
+        "disabledSites", "enabledUnsupportedSites", ...DRAFT_KEYS, "emoteSet",
+        "initStatus", "emoteLoadStatus", "channelOperation", "siteCfg", "siteCfgAt", "siteRenderModes", "maintainerGuidance",
+        "siteAccessDefault", "enabledSites", "pickerEnabled", "pickerLayout", "pickerTriggerPositions"
+    ])
+    syncPickerReset(stored.pickerTriggerPositions)
+
     const {
         disabledSites = [],
         enabledUnsupportedSites = [],
-        customSets: storedSets = [],
-        channelSettings: storedChannelSettings = {},
-        emoteSize = 2,
         emoteSet = [],
-        excludedEmote: storedExcluded = [],
-        caseSensitive: storedCaseSensitive = false,
-        zeroWidthEmote = true,
-        zeroWidthText = false,
-        matchPriority: storedMatchPriority = "channel",
-        renderMode: storedRenderMode = "balanced",
-        emoteHoverStyle = "card",
-        emoteHoverLayout = "right",
-        emoteHoverTemplate = DEFAULT_HOVER_TEMPLATE,
-        emoteHoverDelay = 350,
-        pendingDraft = appState.pendingDraft,
         initStatus = appState.initStatus,
         emoteLoadStatus = appState.emoteLoadStatus,
-        channelOperation = appState.channelOperation,
+        channelOperation,
         maintainerGuidance: storedMaintainerGuidance = true,
         siteCfg: storedSiteCfg = null,
         siteCfgAt = null,
@@ -48,13 +43,7 @@ async function init() {
         enabledSites: storedEnabledSites = [],
         pickerEnabled: storedPickerEnabled = true,
         pickerLayout: storedPickerLayout = "sidebar"
-    } = await ext.storage.local.get([
-        "disabledSites", "enabledUnsupportedSites", "customSets", "channelSettings",
-        "emoteSize", "emoteSet", "excludedEmote", "caseSensitive", "zeroWidthEmote", "zeroWidthText", "matchPriority", "renderMode",
-        "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay", "pendingDraft",
-        "initStatus", "emoteLoadStatus", "channelOperation", "siteCfg", "siteCfgAt", "siteRenderModes", "maintainerGuidance",
-        "siteAccessDefault", "enabledSites", "pickerEnabled", "pickerLayout"
-    ])
+    } = stored
 
     siteAccessDefault = typeof hasAllSitesPermission === "function"
         ? await hasAllSitesPermission()
@@ -66,27 +55,7 @@ async function init() {
         enabledUnsupportedSites
     }))
 
-    const migrated = migrateSet(storedSets)
-    saved = fillDraft({
-        customSets: migrated,
-        channelSettings: storedChannelSettings || {},
-        excludedEmote: Array.isArray(storedExcluded) ? storedExcluded : [],
-        emoteSize,
-        caseSensitive: storedCaseSensitive === true,
-        matchPriority: storedMatchPriority,
-        renderMode: storedRenderMode,
-        zeroWidthEmote,
-        zeroWidthText,
-        emoteHoverStyle,
-        emoteHoverLayout,
-        emoteHoverTemplate,
-        emoteHoverDelay
-    })
-    savedSerialized = serializeComparableState(saved)
-    draft = validDraft(pendingDraft)
-        ? fillDraft({ ...pendingDraft, customSets: migrateSet(pendingDraft.customSets) }, saved)
-        : cloneState(saved)
-    lastPersistedDraft = JSON.stringify(draft)
+    restoreDraft(stored)
     channelOperationState = channelOperation || null
 
     const loadedEmotes = Array.isArray(emoteSet) ? emoteSet : []
@@ -114,6 +83,7 @@ async function init() {
     refreshSiteRulesBtn.disabled = !maintainerGuidance
 
     popupReady = true
+    renderActivity(initStatus, emoteLoadStatus, channelOperation)
     renderHome()
     renderEmoteBrowser(true)
     renderSettingsData()
@@ -121,10 +91,15 @@ async function init() {
     if (typeof consumeSiteAccessPermissionResult === "function") await consumeSiteAccessPermissionResult()
     refreshStorageUsage()
     updateSaveBar()
-    renderActivity(initStatus, emoteLoadStatus, channelOperation)
     renderNotice()
     reEmoteCount()
     if (typeof maybeStartOnboarding === "function") await maybeStartOnboarding()
+}
+
+function syncPickerReset(positions) {
+    const offset = hostname && positions?.[hostname.toLowerCase()]
+    resetPickerPositionBtn.disabled = !Number.isFinite(offset?.x) || !Number.isFinite(offset?.y)
+        || (offset.x === 0 && offset.y === 0)
 }
 
 function renderActivity(initStatus, emoteLoadStatus, channelOperation) {
@@ -132,6 +107,8 @@ function renderActivity(initStatus, emoteLoadStatus, channelOperation) {
     if (emoteLoadStatus !== undefined) emoteLoadStatusState = emoteLoadStatus
     if (channelOperation !== undefined) channelOperationState = channelOperation
     renderNotice()
+    channelCardsEl.setAttribute("aria-busy", String(!draft.customSets.length && isLoadingContent()))
+    if (!loadedEmoteList.length && !panelBrowser.hidden) renderEmoteBrowser()
     renderChannelStatus()
     updateSaveBar()
 }
@@ -149,19 +126,12 @@ function renderSettingsData() {
         : cleanRenderMode(draft.renderMode)
     dataDraftEl.textContent = isDirty() ? "Unsaved changes" : "No pending changes"
 
-    if (!maintainerGuidance) {
-        siteRulesSummaryEl.textContent = "Disabled · no maintainer compatibility request will run"
-        return
-    }
-    const cached = siteRulesCachedAt
-        ? `updated ${new Date(siteRulesCachedAt).toLocaleString()}`
-        : "not downloaded yet"
-    const current = siteRuleFlag === "not_support"
-        ? "current site disabled by default"
-        : siteRuleFlag === "support"
-            ? "current site has a supported-site rule"
-            : "current site has no special rule"
-    siteRulesSummaryEl.textContent = `${siteRuleCount} rule${siteRuleCount === 1 ? "" : "s"} · ${cached} · ${current}`
+    siteRulesSummaryEl.hidden = !maintainerGuidance
+    siteRulesSummaryEl.title = siteRuleFlag === "not_support" ? "Off by default on this site"
+        : siteRuleFlag === "support" ? "Supported site" : "No special rule for this site"
+    siteRulesSummaryEl.textContent = siteRulesCachedAt
+        ? `${siteRuleCount} rule${siteRuleCount === 1 ? "" : "s"} · Updated ${new Date(siteRulesCachedAt).toLocaleDateString()}`
+        : "No rules downloaded yet"
 }
 
 async function refreshStorageUsage() {
@@ -187,63 +157,60 @@ function queueStorageUsageRefresh() {
     storageUsageTimer = setTimeout(refreshStorageUsage, 500)
 }
 
+const DRAFT_KEYS = [
+    "customSets", "channelSettings", "excludedEmote", "emoteSize",
+    "caseSensitive", "matchPriority", "renderMode", "zeroWidthEmote", "zeroWidthText",
+    "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay", "pendingDraft"
+]
+
+function restoreDraft(state) {
+    saved = fillDraft({
+        ...state,
+        customSets: migrateSet(state.customSets),
+        channelSettings: state.channelSettings || {}
+    })
+    savedSerialized = serializeComparableState(saved)
+    const pending = state.pendingDraft
+    draft = validDraft(pending)
+        ? fillDraft({ ...pending, customSets: migrateSet(pending.customSets) }, saved)
+        : cloneState(saved)
+    lastPersistedDraft = JSON.stringify(draft)
+}
+
 let storageSyncTimer = null
+let storageSyncRevision = 0
 function queueStorageStateSync() {
     clearTimeout(storageSyncTimer)
-    storageSyncTimer = setTimeout(async () => {
-        const state = await ext.storage.local.get([
-            "customSets", "channelSettings", "excludedEmote", "emoteSize",
-            "caseSensitive", "matchPriority", "renderMode", "zeroWidthEmote", "zeroWidthText",
-            "emoteHoverStyle", "emoteHoverLayout", "emoteHoverTemplate", "emoteHoverDelay", "pendingDraft"
-        ])
-        saved = fillDraft({
-            customSets: migrateSet(state.customSets || []),
-            channelSettings: state.channelSettings || {},
-            excludedEmote: state.excludedEmote || [],
-            emoteSize: state.emoteSize,
-            caseSensitive: state.caseSensitive === true,
-            matchPriority: state.matchPriority,
-            renderMode: state.renderMode,
-            zeroWidthEmote: state.zeroWidthEmote,
-            zeroWidthText: state.zeroWidthText,
-            emoteHoverStyle: state.emoteHoverStyle,
-            emoteHoverLayout: state.emoteHoverLayout,
-            emoteHoverTemplate: state.emoteHoverTemplate,
-            emoteHoverDelay: state.emoteHoverDelay
-        })
-        savedSerialized = serializeComparableState(saved)
-        draft = validDraft(state.pendingDraft)
-            ? fillDraft({ ...state.pendingDraft, customSets: migrateSet(state.pendingDraft.customSets) }, saved)
-            : cloneState(saved)
-        lastPersistedDraft = JSON.stringify(draft)
-        syncDraftGlobals()
-        emoteHoverStatusEl.textContent = `Preview: ${formatHoverSample(emoteHoverTemplateInput.value)}`
+    storageSyncTimer = setTimeout(syncStorageState, 0)
+}
 
-        if (currentChannelId && !draft.customSets.some(s => s.channelId === currentChannelId))
-            closeManageView()
-        else if (currentChannelId) renderManageView()
-        renderHome()
-        renderEmoteBrowser()
-        renderNotice()
-        renderSettingsData()
-        updateSaveBar()
-    }, 0)
+async function syncStorageState() {
+    clearTimeout(storageSyncTimer)
+    const revision = ++storageSyncRevision
+    const state = await ext.storage.local.get(DRAFT_KEYS)
+    if (revision !== storageSyncRevision) return
+    restoreDraft(state)
+    syncDraftGlobals()
+    emoteHoverStatusEl.textContent = `Preview: ${formatHoverSample(emoteHoverTemplateInput.value)}`
+
+    if (currentChannelId && !draft.customSets.some(s => s.channelId === currentChannelId))
+        closeManageView()
+    else if (currentChannelId) renderManageView()
+    renderHome()
+    renderEmoteBrowser()
+    renderNotice()
+    updateSaveBar()
 }
 
 ext.storage.onChanged.addListener((changes, area) => {
     if (area !== "local") return
     queueStorageUsageRefresh()
-    const pendingMatchesDraft = changes.pendingDraft
-        && validDraft(changes.pendingDraft.newValue)
-        && serializeComparableState(fillDraft(changes.pendingDraft.newValue, saved)) === serializeComparableState(draft)
-    if (
-        changes.customSets || changes.channelSettings
-        || changes.excludedEmote || changes.emoteSize || changes.caseSensitive
-        || changes.matchPriority || changes.renderMode
-        || changes.zeroWidthEmote || changes.zeroWidthText
-        || changes.emoteHoverStyle || changes.emoteHoverLayout || changes.emoteHoverTemplate || changes.emoteHoverDelay
-        || (changes.pendingDraft && !pendingMatchesDraft)
-    ) queueStorageStateSync()
+    const pending = changes.pendingDraft?.newValue
+    const pendingMatchesDraft = changes.pendingDraft && (validDraft(pending)
+        ? serializeComparableState(fillDraft(pending, saved)) === serializeComparableState(draft)
+        : !pending && !isDirty())
+    if (DRAFT_KEYS.some(key => changes[key] && (key !== "pendingDraft" || !pendingMatchesDraft)))
+        queueStorageStateSync()
 
     if (changes.initStatus || changes.emoteLoadStatus || changes.channelOperation) {
         if (changes.channelOperation)
@@ -288,6 +255,7 @@ ext.storage.onChanged.addListener((changes, area) => {
             ? cleanRenderMode(siteRenderModes[hostname])
             : "inherit"
     }
+    if (changes.pickerTriggerPositions) syncPickerReset(changes.pickerTriggerPositions.newValue)
     if (changes.pickerEnabled) {
         pickerEnabled = changes.pickerEnabled.newValue !== false
         pickerEnabledInput.checked = pickerEnabled
@@ -339,7 +307,8 @@ const migrateSet = (stored) => (Array.isArray(stored) ? stored : []).map(s => {
 async function getTabInfo() {
     try {
         const [tab] = await ext.tabs.query({ active: true, currentWindow: true })
-        if (!tab || !tab.url) return { id: null, hostname: null, url: null }
+        if (!tab?.url || !/^https?:\/\//i.test(tab.url))
+            return { id: null, hostname: null, url: null }
         return {
             id: Number.isInteger(tab.id) ? tab.id : null,
             hostname: new URL(tab.url).hostname || null,

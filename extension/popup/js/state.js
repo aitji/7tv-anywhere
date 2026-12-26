@@ -3,11 +3,14 @@ const ext = typeof browser === "undefined" ? chrome : browser
 
 // element
 const $ = (id) => document.getElementById(id)
-const defaultAccessModeEl = $("default-access-mode")
-const defaultAccessModeBtns = defaultAccessModeEl.querySelectorAll("[data-default-access]")
 const toggleSiteBtn = $("toggle-site")
 const siteLabel = $("site-label")
 
+const popup = $("popup")
+const popupScroll = $("popup-scroll")
+const siteNotices = $("site-notices")
+const feedback = $("feedback")
+const actionStatus = $("action-status")
 const noticeBanner = $("notice-banner")
 const noticeText = $("notice-text")
 
@@ -32,24 +35,22 @@ const channelsEmptyEl = $("channels-empty")
 
 const emoteSizeInput = $("emote-size")
 const emoteSizeValue = $("emote-size-value")
-const emoteSizeStatusEl = $("emote-size-status")
 const reloadBtn = $("reload-emotes")
 const emoteCountEl = $("emote-count")
-const reloadWarningEl = $("reload-warning")
 
 const backBtn = $("back-btn")
 const manageChannelTitle = $("manage-channel-title")
 const manageChannelSummary = $("manage-channel-summary")
-const manageChannelStatus = $("manage-channel-status")
 const hardReloadChannelBtn = $("hard-reload-channel")
 const alwaysMainToggle = $("always-main-toggle")
 const alwaysMainActive = $("always-main-active")
-const refreshMainNowBtn = $("refresh-main-now")
 const twitchEmoteCard = $("twitch-emote-card")
 const twitchEmoteToggle = $("twitch-emote-toggle")
-const manageOverlapWarning = $("manage-overlap-warning")
+const setFollowReason = $("set-follow-reason")
+const setFollowAction = $("set-follow-action")
 const manageSetListEl = $("manage-set-list")
 
+const saveBar = $("save-bar")
 const saveBtn = $("save-btn")
 const discardBtn = $("discard-btn")
 const saveHintEl = $("save-hint")
@@ -83,15 +84,10 @@ const browserSetOverlayApplyBtn = $("browser-set-overlay-apply")
 const browserSetOverlayDiscardBtn = $("browser-set-overlay-discard")
 
 const caseSensitiveInput = $("case-sensitive")
-const caseSensitiveStatusEl = $("case-sensitive-status")
 const zeroWidthEmoteInput = $("zero-width-emote")
-const zeroWidthEmoteStatusEl = $("zero-width-emote-status")
 const zeroWidthTextInput = $("zero-width-text")
-const zeroWidthTextStatusEl = $("zero-width-text-status")
 const matchPrioritySelect = $("match-priority")
-const matchPriorityStatusEl = $("match-priority-status")
 const renderModeSelect = $("render-mode")
-const renderModeStatusEl = $("render-mode-status")
 const emoteHoverStyleSelect = $("emote-hover-style")
 const emoteHoverLayoutSelect = $("emote-hover-layout")
 const emoteHoverTemplateInput = $("emote-hover-template")
@@ -101,22 +97,18 @@ const emoteHoverStatusEl = $("emote-hover-status")
 const pickerEnabledInput = $("picker-enabled")
 const pickerLayoutSelect = $("picker-layout")
 const resetPickerPositionBtn = $("reset-picker-position")
-const pickerStatusEl = $("picker-status")
 const siteRenderModeSelect = $("site-render-mode")
 const siteRenderModeStatusEl = $("site-render-mode-status")
 const exportSettingsBtn = $("export-settings")
 const importSettingsBtn = $("import-settings")
-const settingsStatusEl = $("settings-status")
 const refreshSiteRulesBtn = $("refresh-site-rules")
 const maintainerGuidanceInput = $("maintainer-guidance")
 const forceReinitializeBtn = $("force-reinitialize")
 const runOnboardingBtn = $("run-onboarding")
 const defaultSiteAccessBtn = $("default-site-access")
-const siteAccessStatusEl = $("site-access-status")
 const siteAccessSummaryEl = $("site-access-summary")
 const siteAccessListEl = $("site-access-list")
 const siteRulesSummaryEl = $("site-rules-summary")
-const siteRulesStatusEl = $("site-rules-status")
 const dataVersionEl = $("data-version")
 const dataEmotesEl = $("data-emotes")
 const dataChannelsEl = $("data-channels")
@@ -125,6 +117,7 @@ const dataMatchingEl = $("data-matching")
 const dataPerformanceEl = $("data-performance")
 const dataDraftEl = $("data-draft")
 const dataStorageEl = $("data-storage")
+const clearSettingsSearchBtn = $("clear-settings-search")
 const settingsSearchInput = $("settings-search")
 const settingsSearchSummaryEl = $("settings-search-summary")
 const settingsEmptyEl = $("settings-empty")
@@ -207,7 +200,7 @@ let renderMode = "balanced"
 let siteRenderModes = {}
 let maintainerGuidance = true
 let loadedEmoteList = []
-let browserMode = "channels"
+let browserMode = "emotes"
 let browserPreviewBySet = new Map()
 let browserPreviewLoading = new Set()
 let browserPreviewError = new Map()
@@ -385,21 +378,31 @@ const clone = (el) => [...el.childNodes].map(node => node.cloneNode(true))
 const errorText = (value, fallback = "Something went wrong") => {
     const raw = value instanceof Error ? value.message : String(value || fallback)
     const text = raw.replace(/^Error:\s*/i, "").replace(/[.!?…\s]+$/, "").trim()
-    return `${text || fallback}...`
+    return `${text || fallback}.`
 }
+
+const OUTLINE_ICONS = {
+    lock: "M5 7V5a3 3 0 0 1 6 0v2M4 7h8a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z",
+    unlock: "M5 7V5a3 3 0 0 1 6 0M4 7h8a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z",
+    remove: "M3.7 3.7 12.3 12.3M12.3 3.7 3.7 12.3",
+    up: "M3.5 10.25 8 5.75l4.5 4.5",
+    down: "M3.5 5.75 8 10.25l4.5-4.5"
+}
+
 function makeIcon(type) {
     const svg = document.createElementNS(SVG_NS, "svg")
     svg.classList.add("icon")
     svg.setAttribute("viewBox", "0 0 16 16")
     svg.setAttribute("aria-hidden", "true")
 
-    if (type === "remove") {
+    if (OUTLINE_ICONS[type]) {
         svg.setAttribute("fill", "none")
         const path = document.createElementNS(SVG_NS, "path")
-        path.setAttribute("d", "M3.7 3.7 12.3 12.3M12.3 3.7 3.7 12.3")
+        path.setAttribute("d", OUTLINE_ICONS[type])
         path.setAttribute("stroke", "currentColor")
         path.setAttribute("stroke-width", "1.4")
         path.setAttribute("stroke-linecap", "round")
+        path.setAttribute("stroke-linejoin", "round")
         svg.appendChild(path)
         return svg
     }
@@ -422,3 +425,59 @@ function makeIcon(type) {
     }
     return svg
 }
+
+function popupImage(url, alt, className = "", lazy = true) {
+    const img = document.createElement("img")
+    img.className = className
+    img.dataset.popupImage = ""
+    img.alt = alt
+    img.title = alt
+    img.referrerPolicy = "no-referrer"
+    if (lazy) img.loading = "lazy"
+    img.classList.add("is-loading")
+    img.addEventListener("load", () => {
+        img.classList.remove("is-loading")
+        if (reducedMotion?.matches) showStillImage(img)
+    }, { once: true })
+    img.addEventListener("error", () => {
+        img.classList.remove("is-loading")
+        img.classList.add("is-unavailable")
+        img.title = img.alt ? `${img.alt} (image unavailable)` : "Image unavailable"
+        img.src = ext.runtime.getURL("icons/icon-32.png")
+    }, { once: true })
+    img.src = url
+    return img
+}
+
+function isLoadingContent() {
+    return [initStatusState, emoteLoadStatusState].some(status =>
+        ["resolving", "resolving-default", "loading-emotes", "loading"].includes(status?.phase)
+    )
+}
+
+const reducedMotion = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)")
+const originalImages = new WeakMap()
+function showStillImage(img) {
+    if (!img.isConnected || !img.naturalWidth || img.classList.contains("is-unavailable")) return
+    const frame = document.createElement("canvas")
+    const scale = Math.min(1, 192 / Math.max(img.naturalWidth, img.naturalHeight))
+    frame.width = Math.max(1, Math.round(img.naturalWidth * scale))
+    frame.height = Math.max(1, Math.round(img.naturalHeight * scale))
+    const context = frame.getContext("2d")
+    if (!context) return
+    context.drawImage(img, 0, 0, frame.width, frame.height)
+    frame.className = img.className
+    frame.title = img.title
+    frame.setAttribute("role", img.alt ? "img" : "presentation")
+    if (img.alt) frame.setAttribute("aria-label", img.alt)
+    originalImages.set(frame, img)
+    img.replaceWith(frame)
+}
+
+if (reducedMotion) reducedMotion.addEventListener("change", event => {
+    if (event.matches) document.querySelectorAll("img[data-popup-image]").forEach(showStillImage)
+    else document.querySelectorAll("canvas").forEach(frame => {
+        const img = originalImages.get(frame)
+        if (img) frame.replaceWith(img)
+    })
+})

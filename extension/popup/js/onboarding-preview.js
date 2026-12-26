@@ -122,10 +122,7 @@ function pickerPreview() {
         const item = onboardingElement("span")
         item.title = category.name
         if (category.avatarUrl) {
-            const image = document.createElement("img")
-            image.referrerPolicy = "no-referrer"
-            image.src = category.avatarUrl
-            image.alt = ""
+            const image = popupImage(category.avatarUrl, "", "", false)
             item.appendChild(image)
         } else if (category.iconKind) item.appendChild(onboardingPickerNavIcon(category.iconKind))
         else item.appendChild(onboardingElement("i", "", category.short))
@@ -140,11 +137,8 @@ function pickerPreview() {
         const button = onboardingElement("button", "onboarding-picker-emote")
         button.type = "button"
         const emote = emotes[i]
-        const image = onboardingImage("", "loaded")
-        image.referrerPolicy = "no-referrer"
-        image.src = emote.url
+        const image = popupImage(emote.url, emote.name, "", false)
         const name = emote.name
-        image.alt = name
         button.title = `${name} · Global 7TV`
         const provider = typeof makeProviderIcon === "function"
             ? makeProviderIcon(emote || { provider: "7tv" })

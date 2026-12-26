@@ -223,7 +223,7 @@
             const url = String(emote && emote.url || "").trim()
             if (!setId || !name || !/^https:\/\//i.test(url)) continue
             const preview = bySet.get(setId) || []
-            if (preview.some(item => item.name === name) || preview.length >= 6) continue
+            if (preview.length >= IMPORT_PREVIEW_COUNT || preview.some(item => item.name === name)) continue
             preview.push({ name, url })
             bySet.set(setId, preview)
         }

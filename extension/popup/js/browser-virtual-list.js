@@ -25,16 +25,9 @@ function createBrowserVirtualList(container) {
         entry.rendered = true
         entry.slot.classList.add("is-rendered")
         entry.slot.removeAttribute("aria-hidden")
-        entry.slot.style.height = "auto"
+        entry.slot.style.height = ""
         entry.node = entry.render(entry.item, entry.index)
         entry.slot.replaceChildren(entry.node)
-
-        requestAnimationFrame(() => {
-            if (!entry.rendered) return
-            const height = Math.ceil(entry.slot.getBoundingClientRect().height)
-            if (height > 0) entry.height = height
-            entry.slot.style.height = `${entry.height}px`
-        })
     }
 
     const rerender = entry => {
@@ -42,15 +35,8 @@ function createBrowserVirtualList(container) {
         const active = entry.slot.contains(document.activeElement)
         const next = entry.render(entry.item, entry.index)
         entry.node = next
-        entry.slot.style.height = "auto"
         entry.slot.replaceChildren(next)
         if (active) next.querySelector("button, input, select")?.focus()
-        requestAnimationFrame(() => {
-            if (!entry.rendered) return
-            const height = Math.ceil(entry.slot.getBoundingClientRect().height)
-            if (height > 0) entry.height = height
-            entry.slot.style.height = `${entry.height}px`
-        })
     }
 
     const sweep = () => {
@@ -164,14 +150,7 @@ function createBrowserVirtualList(container) {
         const wanted = keys ? new Set(Array.isArray(keys) ? keys.map(String) : [String(keys)]) : null
         for (const entry of entries) {
             if (!entry.rendered || !entry.patch || (wanted && !wanted.has(entry.key))) continue
-            entry.slot.style.height = "auto"
             entry.patch(entry.node, entry.item, entry.index)
-            requestAnimationFrame(() => {
-                if (!entry.rendered) return
-                const height = Math.ceil(entry.slot.getBoundingClientRect().height)
-                if (height > 0) entry.height = height
-                entry.slot.style.height = `${entry.height}px`
-            })
         }
     }
 

@@ -74,7 +74,7 @@ for (const file of backgroundModules) {
 vm.runInContext(
     `globalThis.__siteRuleTest = {
         siteVerdict, clsComment, errorText,
-        initialize, reStaleOp, syncBadge, startBadgeWork,
+        initialize, forceReinitialize, reStaleOp, syncBadge, startBadgeWork,
         getDraft, saveDraft, discardDraft, addChannel,
         getEmote, reloadEmote, refreshMain, getSugg, caseFit, resChannel,
         channelRes, activeId, getSet, getUser, getTwitch,
@@ -254,3 +254,71 @@ assert.equal(
 )
 
 console.log(`verified ${siteRules.length} compatibility rules and matcher behavior`)
+
+const channel = {
+    id: "camila", username: "camila", emote_sets: [{ id: "main" }],
+    connections: [{ platform: "TWITCH", id: "123", emote_set_id: "main" }]
+}
+let startRefresh, finishRefresh
+const started = new Promise(resolve => { startRefresh = resolve })
+const paused = new Promise(resolve => { finishRefresh = resolve })
+context.fetch = async url => {
+    if (url.endsWith("/emote-sets/global")) {
+        startRefresh()
+        await paused
+    }
+    const data = url.endsWith("/users/twitch/123") ? { user: channel, emote_set_id: "main" }
+        : url.endsWith("/users/camila") ? channel
+        : url.endsWith("/emote-sets/main") ? {
+            id: "main", name: "Main", emotes: [
+                { id: "wave", name: "CamilaWave", data: { host: { url: "//cdn/wave" } } }
+            ]
+        } : []
+    return { ok: true, json: async () => data }
+}
+await browser.storage.local.remove(["pendingDraft", "channelOperation"])
+await browser.storage.local.set({ customSets: [], channelSettings: {}, isInitDone: true })
+assert.equal((await internal.addChannel("123")).changed, true)
+const duplicate = await internal.addChannel("123")
+assert.equal(duplicate.changed, false)
+assert.match(duplicate.message, /in your draft/)
+assert.equal(storageData.pendingDraft.customSets.length, 1)
+const previous = internal.reloadEmote()
+await started
+const saving = internal.saveDraft(await internal.getDraft())
+await new Promise(resolve => setImmediate(resolve))
+finishRefresh()
+await previous
+const result = await saving
+assert.equal(result.success, true)
+assert.equal(storageData.pendingDraft, undefined)
+assert.equal(storageData.channelOperation, undefined)
+assert.ok(storageData.channelSettings.camila.mainRefreshedAt)
+assert.ok(result.emotes.some(item => item.name === "CamilaWave"))
+assert.equal((await internal.getSugg("CamilaWave"))[0]?.channelId, "camila")
+assert.match((await internal.addChannel("123")).message, /already saved/)
+assert.equal(storageData.pendingDraft, undefined)
+console.log("verified one save loads the new channel even during an earlier emote refresh")
+
+storageData.maintainerGuidance = false
+let mainAvailable = false
+context.fetch = async url => {
+    const id = url.split("/").at(-1)
+    if (id === "shared" && !mainAvailable) return { ok: false }
+    const data = url.endsWith("/users/twitch/85498365")
+        ? { user: { id: "vedal", username: "vedal987", emote_sets: [{ id: "owned" }] }, emote_set_id: "shared" }
+        : url.includes("/emote-sets/") ? {
+            id, name: id, emotes: [{ id, name: id, data: { host: { url: "//cdn/" + id } } }]
+        } : []
+    return { ok: true, json: async () => data }
+}
+await assert.rejects(internal.forceReinitialize(), /main 7TV set/)
+assert.equal(storageData.customSets[0].channelId, "camila")
+mainAvailable = true
+await internal.forceReinitialize()
+await internal.reloadEmote()
+assert.equal(storageData.channelSettings.vedal.alwaysMain, true)
+assert.equal(storageData.channelSettings.vedal.knownActiveSetId, "shared")
+assert.deepEqual(Array.from(storageData.customSets, set => [set.id, set.enabled]), [["owned", false], ["shared", true]])
+assert.ok(storageData.emoteSet.some(emote => emote.setId === "shared"))
+console.log("verified reset follows the equipped 7TV set and preserves existing channels on lookup failure")

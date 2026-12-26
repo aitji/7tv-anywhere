@@ -6,7 +6,7 @@ body.import-page {
 }
 
 body.import-page {
-    width: auto;
+    width: 100%;
     height: auto;
     max-width: none;
     margin: 0;

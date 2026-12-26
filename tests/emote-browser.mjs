@@ -21,6 +21,7 @@ async function createBrowserHarness() {
         ...dom,
         chrome: {
             runtime: {
+                getURL: file => `moz-extension://test/${file}`,
                 async sendMessage(message) {
                     sentMessages.push(message)
                     return messageHandler(message)
@@ -52,6 +53,7 @@ async function createBrowserHarness() {
     for (const file of [
         "extension/popup/js/state.js",
         "extension/popup/js/emote-browser-data.js",
+        "extension/popup/js/emote-browser-channels.js",
         "extension/popup/js/emote-browser-emotes.js",
         "extension/popup/js/emote-browser-set-dialog.js"
     ]) vm.runInContext(await read(file), context, { filename: file })
@@ -60,6 +62,7 @@ async function createBrowserHarness() {
         globalThis.__browserTest = {
             browserSets,
             browserChannels,
+            renderChannelBrowser,
             makeEmoteGroup,
             syncEmoteGroupState,
             renderLoadedEmotes,
@@ -156,6 +159,14 @@ assert.deepEqual(Array.from(channels, channel => channel.channelId), ["vedal", "
 assert.equal(channels[0].emotes.length, 2)
 assert.equal(channels[0].sets.length, 5)
 
+api.setSearch("no-such-channel")
+api.renderChannelBrowser()
+assert.equal(harness.document.getElementById("browser-empty").hidden, false)
+assert.equal(harness.document.getElementById("browser-summary").textContent, "0 channels")
+api.setSearch("")
+api.renderChannelBrowser()
+assert.equal(harness.document.getElementById("browser-empty").hidden, true)
+
 api.setFilters("vedal", "main")
 api.renderLoadedEmotes()
 assert.deepEqual(plain(api.getPreviewUi()), {
@@ -175,6 +186,15 @@ assert.equal(singleCard.querySelector("[data-source-status]").textContent, "Acti
 assert.equal(singleCard.querySelector(".emote-source-thumb").title, "OnlyVedal (vedal987)")
 assert.equal(singleCard.querySelector(".emote-source-provider").title, "7TV")
 assert.equal(singleCard.querySelectorAll(".emote-source-provider svg").length, 1)
+const thumb = singleCard.querySelector(".emote-source-thumb")
+assert.equal(thumb.classList.contains("is-loading"), true)
+thumb.dispatchEvent({ type: "load" })
+assert.equal(thumb.classList.contains("is-loading"), false)
+const failedThumb = api.makeEmoteGroup([loaded[2]]).querySelector(".emote-source-thumb")
+failedThumb.dispatchEvent({ type: "error" })
+assert.equal(failedThumb.classList.contains("is-loading"), false)
+assert.equal(failedThumb.classList.contains("is-unavailable"), true)
+assert.equal(failedThumb.src, "moz-extension://test/icons/icon-32.png")
 
 const twitchCard = api.makeEmoteGroup([{ ...loaded[2], provider: "twitch", setName: "Twitch" }])
 assert.equal(twitchCard.querySelector(".emote-source-provider").title, "Twitch")
@@ -236,8 +256,8 @@ assert.equal(overlay.hidden, false)
 assert.deepEqual(Array.from(overlay.inputs, input => input.value), ["halloween", "main", "christmas", "no-emotes", "looking"])
 assert.equal(overlay.labels[2].classList.contains("is-focused"), true)
 assert.equal(overlay.inputs.find(input => input.value === "christmas").checked, true)
-assert.match(overlay.warning, /More than one set is enabled/)
-assert.match(overlay.labels[1].textContent, /currently active on the channel/)
+assert.match(overlay.warning, /Duplicate names use the higher set/)
+assert.match(overlay.labels[1].textContent, /Main set/)
 
 for (const input of overlay.inputs) input.checked = input.value === "christmas"
 api.updateBrowserSetSelectionWarning()
@@ -261,12 +281,22 @@ harness.setMessageHandler(async message => {
         emotes: [{ name: "Snow", id: "snow", url: "snow.webp" }]
     }
 })
-await api.loadBrowserSetPreview(api.selectedBrowserSet())
+const loadingPreview = api.loadBrowserSetPreview(api.selectedBrowserSet())
+const browserList = harness.document.getElementById("browser-list")
+assert.equal(browserList.getAttribute("aria-busy"), "true")
+assert.equal(harness.document.getElementById("browser-empty").hidden, true)
+await loadingPreview
+assert.equal(browserList.getAttribute("aria-busy"), "false")
 api.renderLoadedEmotes()
 assert.deepEqual(plain(harness.sentMessages.at(-1)), { type: "GET_SET_EMOTES", setId: "christmas" })
 assert.equal(api.getPreviewUi().hidden, false)
 assert.equal(api.getPreviewUi().copyHidden, false)
-assert.match(api.getPreviewUi().title, /Previewing Christmas set/)
+assert.equal(api.getPreviewUi().title, "Christmas set")
+assert.equal(api.getPreviewUi().copy, "Save to apply")
+api.getDraft().customSets.find(set => set.id === "christmas").enabled = false
+api.renderLoadedEmotes()
+assert.equal(api.getPreviewUi().copy, "Read-only preview")
+assert.equal(api.getPreviewUi().action, "Enable set")
 const preview = plain(api.getPreview("vedal", "christmas"))
 assert.equal(preview.length, 1)
 assert.deepEqual(preview[0], {
@@ -467,6 +497,134 @@ async function testVirtualList() {
     assert.equal(container.children.length, 0)
 }
 
+async function testSetMoveControls() {
+    const context = vm.createContext({ ...createFakeDom(), chrome: {}, sets, updateSaveBar() {} })
+    for (const module of ["state", "channel-list", "channel-manage", "emote-browser-emotes"]) {
+        const file = `extension/popup/js/${module}.js`
+        vm.runInContext(await read(file), context, { filename: file })
+    }
+    vm.runInContext(`
+        draft.customSets = sets.slice(0, 2).map(set => ({ ...set }))
+        draft.channelSettings.vedal = { knownActiveSetId: "main" }
+        loadedEmoteList = [
+            { channelId: "vedal", provider: "twitch", name: "Wave", url: "wave.webp" },
+            { channelId: "camila", provider: "twitch", name: "Clap", url: "clap.webp" }
+        ]
+        openManageView("vedal")
+    `, context)
+    assert.equal(context.document.getElementById("always-main-active").textContent, "Main Set")
+    const samples = context.document.getElementById("twitch-samples")
+    assert.equal(samples.childElementCount, 1)
+    assert.equal(samples.firstElementChild.alt, "Wave")
+    const list = context.document.getElementById("manage-set-list")
+    const follow = context.document.getElementById("always-main-toggle")
+    const reason = context.document.getElementById("set-follow-reason")
+    const action = context.document.getElementById("set-follow-action")
+    assert.equal(reason.textContent, "Manual selection")
+    follow.addEventListener("click", () => {
+        follow.checked = !follow.checked
+        follow.dispatchEvent({ type: "change" })
+    })
+    action.focus()
+    for (const locked of [true, false]) {
+        action.click()
+        assert.equal(context.document.activeElement, action)
+        assert.equal(follow.checked, locked)
+        assert.equal(context.document.getElementById("set-follow-guide").hidden, false)
+        assert.equal(reason.textContent, locked ? "Following 7TV’s main set" : "Manual selection")
+        assert.equal(action.textContent, locked ? "Unlock sets" : "Follow main set")
+        for (const card of list.children) {
+            const toggle = card.querySelector(".switch")
+            assert.equal(toggle.disabled, locked)
+            assert.equal(!!toggle.querySelector("svg"), locked)
+            assert.equal(toggle.getAttribute("aria-describedby"), locked ? "set-follow-reason" : null)
+            assert.equal(toggle.getAttribute("aria-checked"), String(card.dataset.setId === "main"))
+        }
+    }
+    vm.runInContext(`
+        draft.customSets.forEach(set => { set.enabled = true })
+        loadedEmoteList = draft.customSets.map(set => ({ setId: set.id, name: "Wave" }))
+        renderManageView()
+    `, context)
+    assert.equal(reason.title, "Duplicate names use the higher set.")
+    action.click()
+    assert.equal(reason.title, "")
+    const buttons = () => list.querySelectorAll(".move-btn")
+    const [firstUp, firstDown, lastUp, lastDown] = buttons()
+    assert.ok(firstUp.disabled && lastDown.disabled)
+    assert.ok(!firstDown.disabled && !lastUp.disabled)
+    assert.equal(firstDown.getAttribute("aria-label"), "Move down")
+    assert.equal(lastUp.getAttribute("aria-label"), "Move up")
+    assert.equal(firstDown.querySelector("svg").getAttribute("aria-hidden"), "true")
+    firstDown.click()
+    assert.equal(list.children[0].dataset.setId, "main")
+    buttons()[2].click()
+    assert.equal(list.children[0].dataset.setId, "halloween")
+
+    const samplesForSet = Array.from({ length: 11 }, (_, i) => ({ name: `Wave${i}`, url: `${i}.webp` }))
+    const refresh = {
+        channel: { id: "vedal", name: "vedal987" },
+        sets: [{ id: "new", name: "New main", count: 1000, preview: samplesForSet }],
+        activeSetId: "new"
+    }
+    vm.runInContext(`
+        draft.channelSettings.vedal = { alwaysMain: false, twitchEmote: false, lastEnabledSetIds: ["main"] }
+        draft.customSets.forEach(set => { set.enabled = true })
+    `, context)
+    const snapshot = () => plain(vm.runInContext("draft", context))
+    const manual = snapshot()
+    assert.equal(context.resetChannelSets({ ...refresh, sets: [] }), false)
+    assert.deepEqual(snapshot(), manual)
+    assert.equal(context.resetChannelSets(refresh), true)
+    assert.equal(context.resetChannelSets(refresh), true)
+    context.renderManageView()
+    const restored = snapshot()
+    assert.equal(restored.channelSettings.vedal.alwaysMain, true)
+    assert.equal(restored.channelSettings.vedal.twitchEmote, undefined)
+    assert.ok(context.document.getElementById("twitch-emote-toggle").checked)
+    assert.equal(restored.channelSettings.vedal.lastEnabledSetIds, undefined)
+    assert.equal(restored.channelSettings.vedal.knownActiveSetId, "new")
+    assert.deepEqual(restored.customSets.filter(set => set.enabled).map(set => set.id), ["new"])
+    assert.ok(follow.checked && list.querySelector(".switch").disabled)
+    assert.equal(list.lastElementChild.querySelector(".preview-strip").childElementCount, 10)
+}
+
+async function testBrowserEntry() {
+    const context = vm.createContext({
+        ...createFakeDom(), chrome: {}, sets, loaded,
+        createBrowserVirtualList: () => ({ mount() {} })
+    })
+    for (const module of [
+        "state", "site-controls", "emote-browser-data", "emote-browser-emotes",
+        "emote-browser-channels", "emote-browser-set-dialog", "emote-browser"
+    ]) {
+        const file = `extension/popup/js/${module}.js`
+        vm.runInContext(await read(file), context, { filename: file })
+    }
+    const el = id => context.document.getElementById(id)
+    const markup = await read("extension/popup/popup.html")
+    assert.ok(markup.indexOf('id="browser-mode-emotes"') < markup.indexOf('id="browser-mode-channels"'))
+    vm.runInContext('draft.customSets = sets; setPopupEmote(loaded); selectPopupTab("browser")', context)
+    assert.equal(el("browser-mode-emotes").getAttribute("aria-selected"), "true")
+    assert.equal(el("browser-emote-filters").hidden, false)
+    el("browser-mode-channels").click()
+    assert.equal(el("browser-mode-channels").getAttribute("aria-selected"), "true")
+    vm.runInContext('openBrowserSet("vedal", "main")', context)
+    assert.equal(el("browser-channel-filter").value, "vedal")
+    assert.equal(el("browser-set-filter").value, "main")
+    el("browser-search").value = "only"
+    el("browser-blocked-only").checked = true
+    vm.runInContext('selectPopupTab("settings"); selectPopupTab("browser")', context)
+    assert.equal(el("browser-mode-emotes").tabIndex, 0)
+    assert.equal(el("browser-mode-channels").tabIndex, -1)
+    assert.equal(el("browser-channel-filter").value, "all")
+    assert.equal(el("browser-set-filter").value, "all")
+    assert.equal(el("browser-search").value, "")
+    assert.equal(el("browser-blocked-only").checked, false)
+}
+
+await testBrowserEntry()
 await testSetLoadPriority()
+await testSetMoveControls()
 await testVirtualList()
 console.log("verified emote browsing, 7TV priority, Twitch channel loading, scoped blocking, set preview/selection, and virtual-list lifecycle")

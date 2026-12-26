@@ -12,7 +12,8 @@ const setCount = (count) => {
 
 
 
-function selectPopupTab(tab) {
+function selectPopupTab(tab, browserTarget) {
+    popupScroll.scrollTop = 0
     tabBtns.forEach(btn => {
         const active = btn.dataset.tab === tab
         btn.classList.toggle("is-active", active)
@@ -22,14 +23,10 @@ function selectPopupTab(tab) {
     panelEmotes.hidden = tab !== "emotes"
     panelBrowser.hidden = tab !== "browser"
     panelSettings.hidden = tab !== "settings"
-    if (tab === "browser") renderEmoteBrowser(true)
+    if (tab === "browser") showBrowserMode("emotes", browserTarget)
 }
 
-tabBtns.forEach(btn => btn.addEventListener("click", () => {
-    const tab = btn.dataset.tab
-    selectPopupTab(tab)
-    if (tab === "browser" && typeof showBrowserChannels === "function") showBrowserChannels()
-}))
+tabBtns.forEach(btn => btn.addEventListener("click", () => selectPopupTab(btn.dataset.tab)))
 tabBtns.forEach(btn => btn.addEventListener("keydown", event => {
     if (!["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"].includes(event.key)) return
     event.preventDefault()

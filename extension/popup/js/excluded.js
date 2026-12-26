@@ -27,11 +27,7 @@ function renderExcluded() {
         row.appendChild(dragHandle)
 
         if (emote) {
-            const img = document.createElement("img")
-            img.className = "excluded-thumb"
-            img.referrerPolicy = "no-referrer"
-            img.src = emote.url
-            img.alt = name
+            const img = popupImage(emote.url, name, "excluded-thumb")
             row.appendChild(img)
         } else {
             const placeholder = document.createElement("div")
@@ -138,10 +134,7 @@ async function runExSearch(query) {
         const row = document.createElement("div")
         row.className = "search-result"
 
-        const img = document.createElement("img")
-        img.referrerPolicy = "no-referrer"
-        img.src = emote.url
-        img.alt = emote.name
+        const img = popupImage(emote.url, emote.name)
         row.appendChild(img)
 
         const name = document.createElement("span")

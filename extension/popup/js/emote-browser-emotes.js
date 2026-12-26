@@ -75,22 +75,15 @@ function updateBrowserSetPreview(set, previewing) {
     const key = previewCacheKey(set.channelId, set.setId)
     const loading = browserPreviewLoading.has(key)
     const error = browserPreviewError.get(key)
+    const staged = set.enabled && !saved.customSets.some(item =>
+        item.channelId === set.channelId && item.id === set.setId && item.enabled !== false)
     browserSetPreviewEl.hidden = false
     browserSetPreviewCopyEl.hidden = false
-    browserSetPreviewTitleEl.textContent = loading
-        ? `Loading ${set.setName} preview...`
-        : error ? `Could not preview ${set.setName}` : `Previewing ${set.setName}`
-    browserSetPreviewCopyEl.textContent = error
-        ? error
-        : set.enabled
-            ? "This set is enabled in your draft but is not loaded yet. Save changes to apply it."
-            : "Preview emotes are read-only. Enable this set to use or block its emotes."
-    browserSetPreviewActionBtn.disabled = loading || set.enabled
-    browserSetPreviewActionBtn.textContent = loading
-        ? "Loading..."
-        : error ? "Retry preview" : set.enabled ? "Enabled in draft" : "Enable set"
-
-    if (error) browserSetPreviewActionBtn.disabled = false
+    browserSetPreviewTitleEl.textContent = browserSetPreviewTitleEl.title = set.setName
+    browserSetPreviewCopyEl.textContent = error ? "Preview unavailable"
+        : loading ? "Loading preview…" : staged ? "Save to apply" : "Read-only preview"
+    browserSetPreviewActionBtn.disabled = loading || (!error && set.enabled)
+    browserSetPreviewActionBtn.textContent = error ? "Retry" : set.enabled ? "Enabled" : "Enable set"
 }
 
 function fuzzyBrowserScore(value, query, offset) {
@@ -137,7 +130,7 @@ function renderLoadedEmotes() {
 
     updateBrowserSetPreview(selectedSet, previewing)
     if (previewing && !browserPreviewBySet.has(previewKey) && !browserPreviewLoading.has(previewKey) && !browserPreviewError.has(previewKey))
-        loadBrowserSetPreview(selectedSet)
+        return loadBrowserSetPreview(selectedSet)
 
     for (const emote of sourceEmotes) {
         if (channelId !== "all" && emoteSourceId(emote) !== channelId) continue
@@ -160,9 +153,12 @@ function renderLoadedEmotes() {
 
     const sourceCount = matches.reduce((count, [, variants]) => count + variants.length, 0)
     browserSummaryEl.textContent = previewing
-        ? `${matches.length} preview emote${matches.length === 1 ? "" : "s"} · read-only`
+        ? `${matches.length} emote${matches.length === 1 ? "" : "s"}`
         : `${matches.length} name${matches.length === 1 ? "" : "s"} · ${sourceCount} source${sourceCount === 1 ? "" : "s"}`
-    browserEmptyEl.hidden = matches.length > 0 || browserPreviewLoading.has(previewKey)
+    const loading = previewing ? browserPreviewLoading.has(previewKey) : !sourceEmotes.length && isLoadingContent()
+    browserListEl.setAttribute("aria-busy", String(loading))
+    if (loading) browserSummaryEl.textContent = "Loading emotes…"
+    browserEmptyEl.hidden = matches.length > 0 || loading
     browserEmptyEl.textContent = blockedOnly
         ? "No blocked emotes match these filters"
         : previewing
@@ -242,13 +238,8 @@ function makeEmoteSourceRow(emote, groupVariants, showName, tagName = "div") {
 
     const media = document.createElement("span")
     media.className = "emote-source-media"
-    const img = document.createElement("img")
-    img.className = "emote-source-thumb"
-    img.referrerPolicy = "no-referrer"
-    img.src = emote.url
-    img.alt = showName ? emote.name : ""
+    const img = popupImage(emote.url, showName ? emote.name : "", "emote-source-thumb")
     img.title = `${emote.name} (${emote.channelName || "Global 7TV"})`
-    img.loading = "lazy"
     media.appendChild(img)
     media.appendChild(makeProviderIcon(emote))
     if (emote.zeroWidth) media.appendChild(makeOverlayIcon())

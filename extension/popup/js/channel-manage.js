@@ -1,8 +1,12 @@
+let homeScroll = 0
 const openManageView = (id) => {
+    homeScroll = popupScroll.scrollTop
     currentChannelId = id
     viewHome.hidden = true
     viewManage.hidden = false
+    popupScroll.scrollTop = 0
     renderManageView()
+    backBtn.focus({ preventScroll: true })
 }
 
 const closeManageView = () => {
@@ -10,6 +14,7 @@ const closeManageView = () => {
     viewManage.hidden = true
     viewHome.hidden = false
     renderHome()
+    popupScroll.scrollTop = homeScroll
 }
 
 backBtn.addEventListener("click", closeManageView)
@@ -50,9 +55,8 @@ function renderManageView() {
     const pref = draft.channelSettings[currentChannelId] || {}
     const sumSet = sumEmotes(set)
 
-    manageChannelTitle.textContent = name
-    manageChannelSummary.textContent = `${enabled.length}/${set.length} active sets · ${sumSet} emote${sumSet == 1 ? '' : 's'}`
-    manageChannelStatus.textContent = ""
+    manageChannelTitle.textContent = manageChannelTitle.title = name
+    manageChannelSummary.textContent = `${enabled.length}/${set.length} sets · ${sumSet} emote${sumSet == 1 ? '' : 's'}`
     alwaysMainToggle.checked = !!pref.alwaysMain
     twitchEmoteCard.hidden = !Object.prototype.hasOwnProperty.call(draft.channelSettings, currentChannelId)
     twitchEmoteToggle.checked = pref.twitchEmote !== false
@@ -71,21 +75,19 @@ function renderManageView() {
             break
         }
     }
-    manageOverlapWarning.hidden = !hasOverlap
-    manageOverlapWarning.textContent = hasOverlap
-        ? "Some active sets share emote names; channel order decides which one renders."
-        : ""
+    renderSetMode(alwaysMainToggle.checked, hasOverlap)
 
-    const activeSet = pref.knownActiveSetId && set.find(s => s.id === pref.knownActiveSetId)
-    if (activeSet) {
-        alwaysMainActive.hidden = false
-        alwaysMainActive.textContent = pref.alwaysMain
-            ? `Following ${name}'s current main set: "${activeSet.setName}"`
-            : `${name}'s current main set on 7TV is "${activeSet.setName}"`
-    } else alwaysMainActive.hidden = true
+    const main = set.find(s => s.id === pref.knownActiveSetId)
+    alwaysMainActive.textContent = alwaysMainActive.title = main?.setName || "Refresh to check"
+    $("main-provider").replaceChildren(makeSourceSvg("0 0 28 20", SOURCE_SEVEN_ICON, "channel-provider", "7TV"))
+    $("twitch-provider").replaceChildren(makeSourceSvg("0 0 24 24", SOURCE_TWITCH_ICON, "channel-provider", "Twitch"))
+    const twitch = loadedEmoteList.filter(emote => emote.channelId === currentChannelId && emote.provider === "twitch")
+    for (const [id, samples] of [["main-samples", main?.preview || []], ["twitch-samples", twitch]]) {
+        $(id).replaceChildren(...samples.slice(0, 3).map(emote => popupImage(emote.url, emote.name)))
+    }
 
     manageSetListEl.replaceChildren()
-    set.forEach((set, index) => manageSetListEl.appendChild(renderSetCard(set, pref, index, set.length)))
+    set.forEach((item, index) => manageSetListEl.appendChild(renderSetCard(item, pref, index, set.length)))
 }
 
 function renderSetCard(set, pref, index, total) {
@@ -149,24 +151,11 @@ function renderSetCard(set, pref, index, total) {
     sub.className = "card-sub"
     const txt = `emote${set.count == 1 ? '' : 's'}`
     sub.textContent = willActive
-        ? `${set.count ?? "?"} ${txt} · currently active on the channel`
+        ? `${set.count ?? "?"} ${txt} · Main set`
         : `${set.count ?? "?"} ${txt}`
     card.appendChild(sub)
 
-    if (set.preview && set.preview.length) {
-        const strip = document.createElement("div")
-        strip.className = "preview-strip"
-        set.preview.slice(0, 8).forEach(e => {
-            const img = document.createElement("img")
-            img.referrerPolicy = "no-referrer"
-            img.src = e.url
-            img.alt = e.name
-            img.title = e.name
-            img.loading = "lazy"
-            strip.appendChild(img)
-        })
-        card.appendChild(strip)
-    }
+    if (set.preview?.length) card.appendChild(makePreviewStrip(set.preview))
 
     const bottom = document.createElement("div")
     bottom.className = "card-bottom"
@@ -174,7 +163,7 @@ function renderSetCard(set, pref, index, total) {
     const on = set.enabled !== false
     const status = document.createElement("span")
     status.className = "card-status " + (on ? "on" : "off")
-    status.textContent = locked ? (on ? "Enabled (following main)" : "Disabled") : (on ? "Enabled" : "Disabled")
+    status.textContent = on ? "Enabled" : "Disabled"
     bottom.appendChild(status)
 
     const actions = document.createElement("div")
@@ -183,21 +172,25 @@ function renderSetCard(set, pref, index, total) {
     const browseBtn = document.createElement("button")
     browseBtn.className = "btn-secondary btn-compact"
     browseBtn.type = "button"
-    browseBtn.textContent = "Browse emotes"
+    browseBtn.textContent = "Browse"
     browseBtn.title = `Open ${set.setName} in Browse`
     browseBtn.addEventListener("click", () => openBrowserSet(set.channelId, set.id))
     actions.appendChild(browseBtn)
 
     const toggle = makeSwitch(on, {
         disabled: locked,
-        title: locked ? 'Turn off "Always use main channel emote set" to control sets individually' : ''
+        title: locked ? 'Turn off "Follow main set" to choose sets' : ''
     })
 
-    if (!locked) toggle.addEventListener("click", () => {
+    if (locked) {
+        toggle.setAttribute("aria-describedby", "set-follow-reason")
+        toggle.querySelector(".switch-knob").appendChild(makeIcon("lock"))
+    } else toggle.addEventListener("click", () => {
         set.enabled = !on
         renderManageView()
         updateSaveBar()
     })
+    toggle.setAttribute("aria-label", `Enable ${set.setName}`)
     actions.appendChild(toggle)
     bottom.appendChild(actions)
     card.appendChild(bottom)
@@ -244,6 +237,23 @@ function moveSet(setId, direction) {
     updateSaveBar()
 }
 
+function renderSetMode(following, hasOverlap) {
+    const warn = !following && hasOverlap
+    setFollowReason.classList.toggle("overlap", warn)
+    setFollowReason.title = warn ? "Duplicate names use the higher set." : ""
+    const message = following ? "Following 7TV’s main set"
+        : warn ? "Higher set wins ties" : "Manual selection"
+    if (setFollowReason.textContent !== message) {
+        const label = document.createElement("span")
+        label.textContent = message
+        setFollowReason.replaceChildren(makeIcon(following ? "lock" : "unlock"), label)
+    }
+    setFollowAction.textContent = following ? "Unlock sets" : "Follow main set"
+    setFollowAction.title = following ? "Turn off Follow main set" : "Use only the channel’s main 7TV set"
+}
+
+setFollowAction.addEventListener("click", () => alwaysMainToggle.click())
+
 alwaysMainToggle.addEventListener("change", () => {
     const sets = asChannelSet()
     if (!sets.length) return
@@ -268,79 +278,60 @@ twitchEmoteToggle.addEventListener("change", () => {
     updateSaveBar()
 })
 
-refreshMainNowBtn.addEventListener("click", async () => {
-    refreshMainNowBtn.disabled = true
-    const originalContent = clone(refreshMainNowBtn)
-    refreshMainNowBtn.textContent = "Refreshing..."
-    const result = await ext.runtime.sendMessage({ type: "REFRESH_CHANNEL", channelId: currentChannelId })
-    refreshMainNowBtn.replaceChildren(...originalContent)
-    refreshMainNowBtn.disabled = false
+function resetChannelSets({ channel, sets, activeSetId }) {
+    const byId = new Map(sets.map(set => [set.id, set]))
+    if (!activeSetId || !byId.has(activeSetId)) return false
 
-    if (!result || result.error || result.type !== "channel")
-        return manageChannelStatus.textContent = errorText(result && result.error, "Couldn't refresh this channel")
-
-    applyActiveSetInfo(result)
-    manageChannelStatus.textContent = "Refreshed!"
-    renderManageView()
-    updateSaveBar()
-})
-
-function applyActiveSetInfo(result) {
-    const pref = draft.channelSettings[currentChannelId] || {}
-    const activeSet = result.sets.find(s => s.id === result.activeSetId)
-    let sets = asChannelSet()
-
-    if (activeSet && !sets.some(s => s.id === activeSet.id)) {
-        draft.customSets.push({
-            id: activeSet.id,
-            setName: activeSet.name,
-            count: activeSet.count,
-            preview: activeSet.preview || [],
-            channelId: result.channel.id,
-            channelName: result.channel.name,
-            channelAvatarUrl: result.channel.avatarUrl || "",
-            twitchId: result.channel.twitchId || "",
-            twitchLogin: result.channel.twitchLogin || "",
-            enabled: !!pref.alwaysMain
-        })
-        sets = asChannelSet()
+    const tracked = asChannelSet()
+    if (!tracked.some(set => set.id === activeSetId)) {
+        const main = {
+            id: activeSetId,
+            channelId: currentChannelId,
+            channelName: channel.name,
+            channelAvatarUrl: channel.avatarUrl || "",
+            twitchId: channel.twitchId || "",
+            twitchLogin: channel.twitchLogin || ""
+        }
+        draft.customSets.push(main)
+        tracked.push(main)
     }
-
-    if (pref.alwaysMain && result.activeSetId) sets.forEach(s => { s.enabled = s.id === result.activeSetId })
+    for (const set of tracked) {
+        set.enabled = set.id === activeSetId
+        const fresh = byId.get(set.id)
+        if (!fresh) continue
+        set.setName = fresh.name
+        set.count = fresh.count
+        set.preview = fresh.preview || []
+    }
+    const { lastEnabledSetIds, twitchEmote, ...pref } = draft.channelSettings[currentChannelId] || {}
     draft.channelSettings[currentChannelId] = {
         ...pref,
-        knownActiveSetId: result.activeSetId,
-        twitchId: result.channel.twitchId || pref.twitchId || "",
-        twitchLogin: result.channel.twitchLogin || pref.twitchLogin || "",
+        alwaysMain: true,
+        knownActiveSetId: activeSetId,
+        twitchId: channel.twitchId || pref.twitchId || "",
+        twitchLogin: channel.twitchLogin || pref.twitchLogin || "",
         mainRefreshedAt: Date.now()
     }
+    return true
 }
 
 hardReloadChannelBtn.addEventListener("click", async () => {
     hardReloadChannelBtn.classList.add("spinning")
     hardReloadChannelBtn.disabled = true
 
-    const result = await ext.runtime.sendMessage({ type: "REFRESH_CHANNEL", channelId: currentChannelId })
+    const channelId = currentChannelId
+    const result = await ext.runtime.sendMessage({ type: "REFRESH_CHANNEL", channelId })
+        .catch(error => ({ error }))
     hardReloadChannelBtn.classList.remove("spinning")
     hardReloadChannelBtn.disabled = false
 
+    if (currentChannelId !== channelId) return
     if (!result || result.error || result.type !== "channel")
-        return manageChannelStatus.textContent = errorText(result && result.error, "Couldn't reach 7TV")
+        return showFeedback(errorText(result && result.error, "Couldn't reach 7TV"), true)
 
-    const byId = new Map(result.sets.map(s => [s.id, s]))
-    let changedCount = 0
-    draft.customSets.forEach(s => {
-        if (s.channelId !== currentChannelId) return
-        const fresh = byId.get(s.id)
-        if (!fresh) return
-        s.setName = fresh.name
-        s.count = fresh.count
-        s.preview = fresh.preview || []
-        changedCount++
-    })
-
-    applyActiveSetInfo(result)
-    manageChannelStatus.textContent = `Reloaded from 7TV, ${changedCount} set${changedCount === 1 ? "" : "s"} refreshed!`
+    if (!resetChannelSets(result))
+        return showFeedback("Couldn't load the main 7TV set. Your selection is unchanged.", true)
+    showFeedback("Following the main 7TV set with Twitch emotes enabled.", false, "Channel reset")
     renderManageView()
     updateSaveBar()
 })

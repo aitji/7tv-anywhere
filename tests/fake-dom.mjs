@@ -127,6 +127,10 @@ export class FakeElement {
         this.replaceChildren()
     }
 
+    append(...children) {
+        for (const child of children) this.appendChild(child)
+    }
+
     appendChild(child) {
         if (!child) return child
         if (child._fragment) {

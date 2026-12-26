@@ -14,7 +14,6 @@
     border: 1px solid var(--border-soft);
     border-radius: var(--radius);
     padding: 11px;
-    box-shadow: var(--shadow-card)
 }
 
 .card-top {
@@ -25,7 +24,7 @@
     flex: 1;
     min-width: 0;
     font-weight: 600;
-    font-size: 12.5px;
+    font-size: 14px;
     display: flex;
     align-items: center;
     gap: 5px
@@ -86,11 +85,12 @@
     flex-shrink: 0
 }
 
-.card-icon-btn {
+.card-icon-btn,
+.move-btn {
     border: none;
     background: 0 0;
     color: var(--text-tertiary);
-    padding: 3px;
+    padding: 6px;
     border-radius: var(--radius-sm);
     display: flex;
     flex-shrink: 0
@@ -104,7 +104,7 @@
 .btn-danger {
     padding: 8px 14px;
     color: #fff;
-    background: var(--red);
+    background: #b02c43;
 }
 
 .btn-danger:hover {
@@ -118,34 +118,44 @@
 }
 
 .move-btn {
+    align-items: center;
+    justify-content: center;
     width: 28px;
     height: 28px;
-    padding: 0;
-    font-size: 15px;
+}
+
+.move-btn .icon {
+    width: 18px;
+    height: 18px;
+}
+
+.move-btn:not(:disabled) {
+    color: var(--text);
+    cursor: pointer;
+}
+
+.move-btn:is(:hover, :active, :focus-visible):not(:disabled) {
+    color: var(--accent-hover);
+    background: var(--accent-soft);
 }
 
 .card-sub {
-    font-size: 11px;
     color: var(--text-secondary);
     margin-top: 3px
 }
 
-.preview-strip,
-.toggle-card #refresh-main-now {
-    margin-top: 9px
-}
-
 .preview-strip {
+    margin-top: 9px;
     display: flex;
     flex-wrap: nowrap;
-    gap: 4px;
-    max-height: 48px;
-    overflow: hidden
+    gap: clamp(4px, calc((100% - 260px) / 9), 10px);
+    height: 28px;
+    align-items: center;
 }
 
-.preview-strip img {
-    width: 22px;
-    height: 22px;
+.preview-strip :is(img, canvas) {
+    width: min(26px, calc((100% - 36px) / 10));
+    height: 26px;
     object-fit: contain;
     border-radius: 5px;
     flex-shrink: 0
@@ -155,15 +165,6 @@
     justify-content: space-between;
     gap: 8px;
     margin-top: 10px
-}
-
-#save-hint,
-#view-manage .field:first-of-type {
-    margin-top: 6px
-}
-
-.card-status {
-    font-size: 11px
 }
 
 .card-status.on {
@@ -180,7 +181,7 @@ footer {
 .card-actions {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: 12px;
     flex-shrink: 0
 }
 
@@ -218,7 +219,7 @@ footer {
 }
 
 .excluded-thumb,
-.search-result img {
+.search-result :is(img, canvas) {
     width: 20px;
     height: 20px;
     object-fit: contain;
@@ -317,75 +318,159 @@ footer {
     cursor: not-allowed;
 }
 
-.toggle-card {
-    background: var(--bg-elevated);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius);
-    padding: 11px
-}
-
 .manage-head {
     display: flex;
     align-items: center;
-    justify-content: space-between;
-    gap: 8px
+    gap: 8px;
+    margin-bottom: 10px;
+}
+
+.manage-heading,
+.option-copy {
+    flex: 1;
 }
 
 .manage-head h2 {
-    font-size: 14.5px;
-    margin: 0
+    font-size: 15px;
+    margin: 0;
 }
 
-.switch {
-    position: relative;
-    display: inline-flex;
+.manage-heading .hint,
+#always-main-active {
+    margin: 2px 0 0;
+    font-weight: 400;
+}
+
+#always-main-active {
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.toggle-card {
+    margin-bottom: 8px;
+    padding-inline: 11px;
+    background: var(--bg-elevated);
+    border: 1px solid var(--border-soft);
+    border-radius: var(--radius);
+}
+
+.channel-option {
+    min-height: 46px;
+    padding-block: 9px;
+}
+
+.channel-option[hidden] { display: none; }
+.channel-option + .channel-option { border-top: 1px solid var(--border-soft); }
+.channel-provider svg { display: block; width: 20px; height: 20px; }
+#main-provider { color: var(--green); }
+#twitch-provider { color: var(--accent-hover); }
+
+.channel-option .channel-samples {
+    display: flex;
+    gap: 3px;
+}
+
+.channel-samples :is(img, canvas) {
+    width: 23px;
+    height: 23px;
+    object-fit: contain;
+}
+
+@media (max-width: 330px) {
+    .channel-samples :nth-child(n+2) { display: none; }
+}
+
+#set-follow-guide,
+#set-follow-reason {
+    display: flex;
     align-items: center;
-    width: 34px;
-    height: 19px;
-    padding: 0;
-    appearance: none;
-    -webkit-appearance: none;
-    background: var(--border);
+    gap: 6px;
+}
+
+#set-follow-guide {
+    margin: 0 2px 6px;
+    color: var(--text-secondary);
+    font-size: 12px;
+    line-height: 1.35;
+}
+
+#set-follow-reason.overlap {
+    color: var(--amber);
+}
+
+#set-follow-action {
+    margin-left: auto;
+    padding: 5px 0;
+    background: none;
     border: none;
-    border-radius: 999px;
-    flex-shrink: 0
+    color: var(--accent-hover);
+    font: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
 }
 
-.switch[aria-checked=true] {
-    background: var(--green)
+#set-follow-action:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
 }
 
-.switch.switch-disabled {
-    opacity: .35;
-    cursor: default
+#manage-set-list .switch-disabled {
+    opacity: .65;
 }
 
-.switch-sm {
-    width: 30px;
-    height: 17px
+#manage-set-list .switch-knob .icon {
+    display: block;
+    margin: 2px;
+    width: 11px;
+    height: 11px;
+    color: var(--bg);
 }
 
-.switch-knob {
-    position: absolute;
-    top: 50%;
-    left: 2px;
-    width: 15px;
-    height: 15px;
-    background: #fff;
-    border-radius: 50%;
-    transform: translateY(-50%);
-    transition: transform .15s
+.card.is-disabled .preview-strip {
+    opacity: .48;
+    filter: grayscale(.75);
 }
 
-.switch-sm .switch-knob {
-    width: 13px;
-    height: 13px
+.card-sub,
+.card-status,
+#channels-summary {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
 }
 
-.switch[aria-checked=true] .switch-knob {
-    transform: translate(15px, -50%)
+#channels-summary {
+    line-height: 17px;
+    margin: 0;
+    text-align: right;
 }
 
-.switch-sm[aria-checked=true] .switch-knob {
-    transform: translate(13px, -50%)
+#view-home .section-head {
+    align-items: center;
+    min-height: 18px;
+}
+
+#channel-cards .card-bottom {
+    margin-top: 8px;
+}
+
+#channel-cards .card-bottom .card-status {
+    margin-right: auto;
+    min-width: 52px;
+}
+
+#channel-cards .card-actions .btn-secondary {
+    padding-block: 6px;
+}
+
+.card .preview-strip:empty::before {
+    content: "No preview available";
+    color: var(--text-tertiary);
+    font-size: 11.5px;
+}
+
+#manage-set-list .card-status {
+    line-height: 1.25;
+    overflow-wrap: anywhere;
 }

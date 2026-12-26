@@ -13,7 +13,7 @@ function requestEnableBrowserSet() {
     if (pref.alwaysMain) {
         showConfirm({
             title: "Stop following the main set?",
-            body: `To enable "${set.setName}" manually, 7TV Anywhere must turn off automatic main-set following for ${set.channelName}`,
+            body: `Choosing “${set.setName}” turns off automatic updates to ${set.channelName}’s main set.`,
             actionLabel: "Choose sets",
             onAction: () => openBrowserSetSelection(set.channelId, set.setId, true)
         })
@@ -27,7 +27,7 @@ function openBrowserSetSelection(channelId, focusedSetId, turnOffAlwaysMain) {
     if (!sets.length) return
 
     browserSetSelection = { channelId, focusedSetId, turnOffAlwaysMain }
-    browserSetOverlayChannelEl.textContent = `${sets[0].channelName}: choose which sets should be enabled`
+    browserSetOverlayChannelEl.textContent = `${sets[0].channelName} · Choose sets`
     browserSetOverlayListEl.replaceChildren()
 
     for (const set of sets) {
@@ -60,7 +60,7 @@ function openBrowserSetSelection(channelId, focusedSetId, turnOffAlwaysMain) {
         if (pref.knownActiveSetId === set.id) {
             const active = document.createElement("span")
             active.className = "browser-set-choice-active"
-            active.textContent = "currently active on the channel"
+            active.textContent = "Main set"
             copy.appendChild(active)
         }
 
@@ -76,7 +76,7 @@ function openBrowserSetSelection(channelId, focusedSetId, turnOffAlwaysMain) {
 function updateBrowserSetSelectionWarning() {
     const enabled = browserSetOverlayListEl.querySelectorAll('input[type="checkbox"]:checked').length
     browserSetOverlayWarningEl.textContent = enabled > 1
-        ? "More than one set is enabled here, so emotes sharing a name may override each other. You can apply this change, but some names may overlap."
+        ? "Duplicate names use the higher set."
         : ""
 }
 

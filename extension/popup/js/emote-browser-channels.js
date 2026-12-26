@@ -6,8 +6,10 @@ function renderChannelBrowser() {
         || channel.sets.some(set => set.setName.toLowerCase().includes(query))
     )
 
-    browserSummaryEl.textContent = `${allChannels.length} channel${channels.length === 1 ? "" : "s"}`
-    browserEmptyEl.hidden = allChannels.length > 0
+    browserSummaryEl.textContent = `${channels.length} channel${channels.length === 1 ? "" : "s"}`
+    const loading = !allChannels.length && isLoadingContent()
+    browserListEl.setAttribute("aria-busy", String(loading))
+    browserEmptyEl.hidden = channels.length > 0 || loading
     browserEmptyEl.textContent = allChannels.length
         ? "No channels or sets match that search"
         : "No channels are configured yet"
@@ -28,12 +30,8 @@ function makeChannelBrowserCard(channel) {
     const preview = document.createElement("div")
     preview.className = "browser-channel-preview"
     for (const emote of channel.emotes.slice(0, 4)) {
-        const img = document.createElement("img")
-        img.referrerPolicy = "no-referrer"
-        img.src = emote.url
-        img.alt = emote.name
+        const img = popupImage(emote.url, emote.name)
         img.title = `${emote.name} (${emote.channelName || "Global 7TV"})`
-        img.loading = "lazy"
         preview.appendChild(img)
     }
     top.appendChild(preview)

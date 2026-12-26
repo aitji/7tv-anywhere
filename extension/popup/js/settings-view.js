@@ -1,7 +1,16 @@
 const SETTINGS_HELP = Object.freeze({
+    channel: {
+        title: "Channel emotes",
+        body: "Follow the channel’s main 7TV set or turn off following to pick sets yourself.",
+        example: [
+            ["Main set", "Checked daily. Reset restores main set following and Twitch emotes."],
+            ["Twitch emotes", "Includes follower, subscriber and Bits emotes without signing in."],
+            ["Set order", "Higher sets take priority when names match."]
+        ]
+    },
     rendering: {
         title: "Page scanning and size",
-        body: "Scanning changes where 7TV Anywhere looks for text. It does not change which emotes are loaded",
+        body: "Choose where to look for emotes. Use Website controls to change scanning for one site.",
         example: [
             ["Light", "Prioritizes new chat and page text. Best for slower phones"],
             ["Balanced", "Scans the current page and common open components"],
@@ -29,7 +38,7 @@ const SETTINGS_HELP = Object.freeze({
     },
     hover: {
         title: "Hover details",
-        body: "Choose the custom solid card or the browser's small tooltip. Both use the same text template, including line breaks",
+        body: "Both the card and tooltip use {original} for typed text, {emote} for the emote name and {channel} for the source.",
         example: [
             ["Template", "{original} ({emote}@{channel})"],
             ["Example", ":HUGGIES: (HUGGIES@vedal987)"],
@@ -38,7 +47,7 @@ const SETTINGS_HELP = Object.freeze({
     },
     picker: {
         title: "In-page emote picker",
-        body: "Focus an editable field and use the magnifying-glass button to browse only enabled, non-blocked emotes",
+        body: "Use the magnifying glass beside a text field to browse emotes. Reset its position for this site in Website controls.",
         example: [
             ["Horizontal tabs", "Favorites and channels run across the top"],
             ["Vertical sidebar", "Compact category shortcuts run down the left"],
@@ -47,11 +56,11 @@ const SETTINGS_HELP = Object.freeze({
     },
     "site-access": {
         title: "Optional website access",
-        body: "All-website access is recommended but optional. If it is off, enable and approve access manually for every website you trust. Websites without an explicit choice use the all-website default",
+        body: "Your default applies to websites without a saved choice. Use the switch at the top of the popup to change one site.",
         example: [
             ["Default on", "The browser asks once for access to all websites"],
             ["Default off", "Turn on each website's switch and approve its permission"],
-            ["Website list", "Only explicit enabled or disabled choices appear; remove one with × to use the default"],
+            ["Saved websites", "Only sites you explicitly enable or disable are saved. Remove a choice with × to use the default."],
             ["Protected pages", "Browser settings and other protected pages cannot run extensions"]
         ]
     },
@@ -90,6 +99,7 @@ function fuzzySettingMatch(value, query) {
 
 function renderSettingsView() {
     const query = settingsSearchInput.value.trim()
+    panelSettings.classList.toggle("is-searching", !!query)
     let found = 0
     settingsCardEl.forEach(card => {
         const value = `${card.dataset.search || ""} ${card.textContent}`
@@ -106,9 +116,10 @@ function renderSettingsView() {
         btn.classList.toggle("is-active", active)
         btn.setAttribute("aria-selected", active ? "true" : "false")
     })
+    clearSettingsSearchBtn.hidden = !settingsSearchInput.value
     settingsEmptyEl.hidden = found > 0
-    settingsSearchSummaryEl.textContent = query
-        ? `${found} matching group${found === 1 ? "" : "s"}`
+    settingsSearchSummaryEl.textContent = query && found
+        ? `${found} result${found === 1 ? "" : "s"}`
         : ""
 }
 
@@ -139,12 +150,26 @@ function closeSettingsHelp() {
     lastSettingsHelpBtn = null
 }
 
-settingsSearchInput.addEventListener("input", renderSettingsView)
-settingsCategoryBtns.forEach(btn => btn.addEventListener("click", () => {
-    settingsGroup = btn.dataset.settingsGroup
+function selectSettingsGroup(group) {
+    settingsGroup = group
     settingsSearchInput.value = ""
     renderSettingsView()
-}))
+}
+
+function clearSettingsSearch() {
+    selectSettingsGroup(settingsGroup)
+    settingsSearchInput.focus()
+}
+
+settingsSearchInput.addEventListener("input", renderSettingsView)
+settingsSearchInput.addEventListener("keydown", event => {
+    if (event.key === "Escape" && settingsSearchInput.value) {
+        event.preventDefault()
+        clearSettingsSearch()
+    }
+})
+clearSettingsSearchBtn.addEventListener("click", clearSettingsSearch)
+settingsCategoryBtns.forEach(btn => btn.addEventListener("click", () => selectSettingsGroup(btn.dataset.settingsGroup)))
 settingsHelpBtns.forEach(btn => btn.addEventListener("click", () => {
     openSettingsHelp(btn.dataset.settingsHelp, btn)
 }))

@@ -3,27 +3,21 @@ caseSensitiveInput.addEventListener("change", async () => {
     syncDraftGlobals()
     renderNotice()
     renderEmoteBrowser()
-    caseSensitiveStatusEl.textContent = caseSensitive
-        ? "Exact letter case enabled!"
-        : "Emote names now ignore letter case!"
+    clearFeedback()
     updateSaveBar()
 })
 
 zeroWidthEmoteInput.addEventListener("change", () => {
     draft.zeroWidthEmote = zeroWidthEmoteInput.checked
     syncDraftGlobals()
-    zeroWidthEmoteStatusEl.textContent = zeroWidthEmoteInput.checked
-        ? "Overlay stacking added to your draft"
-        : "Side-by-side overlays added to your draft"
+    clearFeedback()
     updateSaveBar()
 })
 
 zeroWidthTextInput.addEventListener("change", () => {
     draft.zeroWidthText = zeroWidthTextInput.checked
     syncDraftGlobals()
-    zeroWidthTextStatusEl.textContent = zeroWidthTextInput.checked
-        ? "Text overlays added to your draft"
-        : "Normal-width standalone overlays added to your draft"
+    clearFeedback()
     updateSaveBar()
 })
 
@@ -32,9 +26,7 @@ matchPrioritySelect.addEventListener("change", () => {
     syncDraftGlobals()
     renderNotice()
     renderEmoteBrowser()
-    matchPriorityStatusEl.textContent = matchPriority === "case"
-        ? "Closest letter case will win first!"
-        : "Channel order will win first!"
+    clearFeedback()
     updateSaveBar()
 })
 
@@ -47,42 +39,25 @@ siteRenderModeSelect.addEventListener("change", async () => {
     else next[hostname] = cleanRenderMode(selected)
     siteRenderModes = next
     await ext.storage.local.set({ siteRenderModes: next })
-    siteRenderModeStatusEl.textContent = selected === "inherit"
+    showSiteAccessStatus(selected === "inherit"
         ? "Following the default performance mode"
-        : `${cleanRenderMode(selected)} changes page scanning only on ${hostname}; downloads and other features stay unchanged`
+        : `${cleanRenderMode(selected)} scanning applies only to ${hostname}`)
     renderSettingsData()
 })
 
 function setRenderModeDraft(value) {
     draft.renderMode = cleanRenderMode(value)
     syncDraftGlobals()
-    renderModeStatusEl.textContent = renderMode === "light"
-        ? "Light scans new text only and skips shadow-root/current-page scans. Emotes, overlays, and hover details stay unchanged"
-        : renderMode === "full"
-            ? "Full scans more page content with higher CPU use. Emote data and other features stay unchanged"
-            : "Balanced scans current content and common open components. Emote data and other features stay unchanged"
+    clearFeedback()
     updateSaveBar()
 }
 
-renderModeSelect.addEventListener("change", () => {
-    const selected = cleanRenderMode(renderModeSelect.value)
-    if (selected !== "light" || !maintainerGuidance) return setRenderModeDraft(selected)
-    renderModeSelect.value = renderMode
-    showConfirm({
-        title: "Use Light mode?",
-        body: "Light prioritizes new text and skips current-page and shadow-root scans. It also turns off maintainer compatibility downloads. Emote downloads, overlays, and hover details do not change.",
-        actionLabel: "Use Light mode",
-        onAction: async () => setRenderModeDraft("light")
-    })
-})
+renderModeSelect.addEventListener("change", () => setRenderModeDraft(renderModeSelect.value))
 
 emoteHoverStyleSelect.addEventListener("change", () => {
     const style = cleanHoverStyle(emoteHoverStyleSelect.value)
     draft.emoteHoverStyle = style
     emoteHoverStyleSelect.value = style
-    emoteHoverStatusEl.textContent = style === "card"
-        ? `Card added to draft: ${formatHoverSample(emoteHoverTemplateInput.value)}`
-        : `Tooltip added to draft: ${formatHoverSample(emoteHoverTemplateInput.value)}`
     updateSaveBar()
 })
 
@@ -90,7 +65,6 @@ emoteHoverLayoutSelect.addEventListener("change", () => {
     const layout = cleanHoverLayout(emoteHoverLayoutSelect.value)
     draft.emoteHoverLayout = layout
     emoteHoverLayoutSelect.value = layout
-    emoteHoverStatusEl.textContent = `${emoteHoverLayoutSelect.selectedOptions[0].textContent} added to your draft`
     updateSaveBar()
 })
 
@@ -101,7 +75,7 @@ emoteHoverTemplateInput.addEventListener("change", () => {
     const template = cleanHoverTemplate(emoteHoverTemplateInput.value)
     draft.emoteHoverTemplate = template
     emoteHoverTemplateInput.value = template
-    emoteHoverStatusEl.textContent = `Added to draft: ${formatHoverSample(template)}`
+    emoteHoverStatusEl.textContent = `Preview: ${formatHoverSample(template)}`
     updateSaveBar()
 })
 
@@ -113,36 +87,36 @@ emoteHoverDelayInput.addEventListener("change", () => {
     draft.emoteHoverDelay = delay
     emoteHoverDelayInput.value = delay
     emoteHoverDelayValue.textContent = `${delay} ms`
-    emoteHoverStatusEl.textContent = `${delay} ms hover delay added to your draft`
     updateSaveBar()
 })
 
 pickerEnabledInput.addEventListener("change", async () => {
     pickerEnabled = pickerEnabledInput.checked
     await ext.storage.local.set({ pickerEnabled })
-    pickerStatusEl.textContent = pickerEnabled
+    showFeedback(pickerEnabled
         ? "The magnifying-glass picker appears beside focused text fields"
-        : "The in-page picker is hidden; colon autocomplete still works"
+        : "The in-page picker is hidden. Colon autocomplete still works", false, pickerEnabled ? "Picker on" : "Picker off")
 })
 
 pickerLayoutSelect.addEventListener("change", async () => {
     pickerLayout = pickerLayoutSelect.value === "sidebar" ? "sidebar" : "tabs"
     pickerLayoutSelect.value = pickerLayout
     await ext.storage.local.set({ pickerLayout })
-    pickerStatusEl.textContent = pickerLayout === "sidebar"
+    showFeedback(pickerLayout === "sidebar"
         ? "Vertical category sidebar enabled"
-        : "Horizontal category tabs enabled"
+        : "Horizontal category tabs enabled", false, "Layout")
 })
 
 resetPickerPositionBtn.addEventListener("click", async () => {
     if (!hostname) return
+    siteControls.hidePopover()
     const state = await ext.storage.local.get("pickerTriggerPositions")
     const positions = state.pickerTriggerPositions && typeof state.pickerTriggerPositions === "object"
         ? { ...state.pickerTriggerPositions }
         : {}
     delete positions[hostname.toLowerCase()]
     await ext.storage.local.set({ pickerTriggerPositions: positions })
-    pickerStatusEl.textContent = `Picker button position reset on ${hostname}`
+    showFeedback(`Picker button position reset on ${hostname}`, false, "Reset")
 })
 
 async function setMaintainerGuidance(enabled) {
@@ -159,14 +133,14 @@ async function setMaintainerGuidance(enabled) {
             isUnsupportedSite = false
             siteNote = null
             siteRuleFlag = null
-            siteRulesStatusEl.textContent = "Disabled. No maintainer compatibility request will run"
+            showFeedback("Disabled. No maintainer compatibility request will run", false, "Disabled")
         } else {
             const verdict = currentTabUrl ? await getVerdict(currentTabUrl) : null
             isUnsupportedSite = !!(verdict && verdict.unsupported)
             siteNote = verdict && verdict.note || null
             siteRuleFlag = verdict && verdict.flag || null
             siteRuleCount = Number(verdict && verdict.ruleCount) || 0
-            siteRulesStatusEl.textContent = "Maintainer guidance enabled"
+            showFeedback("Maintainer guidance enabled", false, "Enabled")
         }
         renderNotice()
         renderSettingsData()
@@ -181,8 +155,7 @@ async function setMaintainerGuidance(enabled) {
 maintainerGuidanceInput.addEventListener("change", () => {
     setMaintainerGuidance(maintainerGuidanceInput.checked).catch(err => {
         maintainerGuidanceInput.checked = maintainerGuidance
-        siteRulesStatusEl.textContent = errorText(err)
-        siteRulesStatusEl.classList.add("error")
+        showFeedback(errorText(err), true)
     })
 })
 
@@ -203,7 +176,6 @@ const backupSet = set => {
 }
 
 exportSettingsBtn.addEventListener("click", async () => {
-    settingsStatusEl.classList.remove("error")
     const settings = await ext.storage.local.get(backupKeys)
     settings.customSets = Array.isArray(settings.customSets)
         ? settings.customSets.map(backupSet)
@@ -224,40 +196,37 @@ exportSettingsBtn.addEventListener("click", async () => {
     link.click()
     link.remove()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-    settingsStatusEl.textContent = isDirty()
+    showFeedback(isDirty()
         ? "Saved settings exported! Your current draft was not included"
-        : "Settings exported!"
+        : "Settings exported!", false, "Exported")
 })
 
 importSettingsBtn.addEventListener("click", async () => {
-    settingsStatusEl.classList.remove("error")
     const url = ext.runtime.getURL("popup/import.html")
     try {
         await ext.tabs.create({ url })
-        settingsStatusEl.textContent = "Opened the settings importer in a new tab"
+        showFeedback("Opened the settings importer in a new tab", false, "Opened")
     } catch {
         window.open(url, "_blank", "noopener")
     }
 })
 
 forceReinitializeBtn.addEventListener("click", () => showConfirm({
-    title: "Force reinitialize?",
+    title: "Reset channels?",
     body: "This removes saved channels and cached emotes, then rebuilds the default setup. Export your settings first if you may need them",
     actionLabel: "Reinitialize",
     danger: true,
     onAction: async () => {
         forceReinitializeBtn.disabled = true
         forceReinitializeBtn.textContent = "Reinitializing..."
-        siteRulesStatusEl.classList.remove("error")
         try {
             const result = await ext.runtime.sendMessage({ type: "FORCE_REINITIALIZE" })
             if (!result || !result.success) throw new Error((result && result.error) || "Reinitialization failed")
             location.reload()
         } catch (err) {
-            siteRulesStatusEl.textContent = errorText(err)
-            siteRulesStatusEl.classList.add("error")
+            showFeedback(errorText(err), true)
             forceReinitializeBtn.disabled = false
-            forceReinitializeBtn.textContent = "Force reinitialize"
+            forceReinitializeBtn.textContent = "Reset channels"
         }
     }
 }))
@@ -266,8 +235,7 @@ refreshSiteRulesBtn.addEventListener("click", async () => {
     if (!maintainerGuidance) return
     refreshSiteRulesBtn.disabled = true
     refreshSiteRulesBtn.textContent = "Refreshing..."
-    siteRulesStatusEl.textContent = ""
-    siteRulesStatusEl.classList.remove("error")
+    clearFeedback()
     try {
         const result = await ext.runtime.sendMessage({ type: "REFRESH_SITE_RULES" })
         if (!result || !result.success) throw new Error((result && result.error) || "Refresh failed")
@@ -281,10 +249,9 @@ refreshSiteRulesBtn.addEventListener("click", async () => {
             renderNotice()
         }
         renderSettingsData()
-        siteRulesStatusEl.textContent = `Refreshed ${result.count} compatibility rule${result.count === 1 ? "" : "s"}!`
+        showFeedback(`Refreshed ${result.count} compatibility rule${result.count === 1 ? "" : "s"}!`, false, "Updated")
     } catch (err) {
-        siteRulesStatusEl.textContent = errorText(err)
-        siteRulesStatusEl.classList.add("error")
+        showFeedback(errorText(err), true)
     } finally {
         refreshSiteRulesBtn.disabled = false
         refreshSiteRulesBtn.textContent = "Refresh site rules"

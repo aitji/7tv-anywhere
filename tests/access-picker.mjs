@@ -2,6 +2,7 @@ import assert from "node:assert/strict"
 import { readFile } from "node:fs/promises"
 import path from "node:path"
 import vm from "node:vm"
+import { createFakeDom } from "./fake-dom.mjs"
 import { fileURLToPath } from "node:url"
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..")
@@ -157,15 +158,77 @@ assert.ok(popup.includes('id="onboarding-prompt-skip"'))
 assert.ok(!popup.includes("Ã"), "popup controls must not contain mojibake")
 assert.ok(popupBaseCss.includes("width: 360px"), "browser-action popup must keep its intended width")
 assert.ok(!popupBaseCss.includes("width: min(360px, 100vw)"), "viewport-relative sizing must not collapse popup width")
-for (const mode of ["on", "off"])
-    assert.ok(popup.includes(`data-default-access="${mode}"`), `popup must include ${mode} default mode`)
+const controls = popup.slice(popup.indexOf('<section id="site-controls"'), popup.indexOf("</header>"))
+assert.ok(controls.includes('id="site-render-mode"') && controls.includes('id="reset-picker-position"'))
+assert.ok(controls.includes('id="site-access-action"'))
+assert.ok(!controls.includes('id="open-access-settings"'))
+assert.equal(controls.match(/<select /g)?.length, 1)
+assert.ok(!controls.includes("default-access") && !controls.includes("default-site-access"))
+assert.equal(popup.match(/id="default-site-access"/g)?.length, 1)
+assert.ok(popup.indexOf('id="default-site-access"') > popup.indexOf('data-settings-panel="extension"'))
+assert.ok(popup.indexOf('id="settings-empty"') < popup.indexOf('class="popup-credit"'))
 assert.ok(popup.includes('id="toggle-site"'), "current website must have a simple switch")
-assert.ok(!popup.includes('data-default-access="auto"'), "default access must not expose an unclear Auto mode")
-assert.ok(popup.includes("Only sites you explicitly enable or disable are saved"))
+assert.ok((await read("extension/popup/js/settings-view.js")).includes("Only sites you explicitly enable or disable are saved"))
 assert.ok(!popupSettingsCss.includes(".site-access-row span"),
     "saved-site copy styles must not push the switch knob off center")
 
 const siteAccess = await read("extension/popup/js/site-access.js")
+const header = vm.createContext({ ...createFakeDom(), chrome: ext, URL })
+for (const module of ["state", "site-controls", "site-access", "lifecycle"]) {
+    const file = `extension/popup/js/${module}.js`
+    vm.runInContext(await read(file), header, { filename: file })
+}
+const getTabInfo = vm.runInContext("getTabInfo", header)
+ext.tabs = { query: async () => [{ id: 1, url: "chrome://extensions" }] }
+assert.equal((await getTabInfo()).hostname, null)
+ext.tabs.query = async () => [{ id: 1, url: "https://chat.example.com/room" }]
+const site = (await getTabInfo()).hostname
+assert.equal(site, "chat.example.com")
+const updateSite = vm.runInContext(`(host, defaultOn, state) => {
+    hostname = host
+    siteAccessDefault = defaultOn
+    setCurrentSiteSwitch(currentSiteIsOn(hostname, state))
+}`, header)
+const siteSwitch = header.document.getElementById("toggle-site")
+const siteState = header.document.getElementById("site-state")
+updateSite(site, true, { disabledSites: [site] })
+assert.equal(siteSwitch.getAttribute("aria-checked"), "false")
+assert.equal(siteState.textContent, "Off")
+const switchName = siteSwitch.getAttribute("aria-label")
+assert.ok(switchName.includes(site))
+updateSite(site, false, { enabledSites: [site] })
+assert.equal(siteSwitch.getAttribute("aria-checked"), "true")
+assert.equal(siteState.textContent, "On")
+assert.equal(siteSwitch.getAttribute("aria-label"), switchName)
+
+const siteAction = header.document.getElementById("site-access-action")
+const changeAccess = vm.runInContext("changeCurrentSiteAccess", header)
+header.showFeedback = () => {}
+storage.disabledSites = [site]
+await header.renderSiteAccess()
+assert.equal(siteAction.disabled, false)
+await changeAccess("default")
+assert.equal(storage.disabledSites.length, 0)
+assert.equal(siteAction.disabled, true)
+assert.equal(siteState.textContent, "On")
+allSites = false
+await header.renderSiteAccess()
+ext.permissions.request = async () => false
+assert.equal(siteAction.disabled, true)
+await changeAccess("on")
+assert.equal(siteAction.disabled, true)
+assert.equal(siteState.textContent, "Off")
+assert.equal(storage.enabledSites.length, 0)
+
+const resetPosition = header.document.getElementById("reset-picker-position")
+for (const positions of [undefined, {}, { other: { x: 1, y: 2 } }, { [site]: { x: 0, y: 0 } }]) {
+    header.syncPickerReset(positions)
+    assert.equal(resetPosition.disabled, true)
+}
+header.syncPickerReset({ [site]: { x: -8, y: 0 } })
+assert.equal(resetPosition.disabled, false)
+assert.equal(siteAction.disabled, true)
+
 assert.ok(siteAccess.includes('remove.textContent = "×"'), "saved website choices need a remove action")
 assert.ok(siteAccess.includes('showOnboardingPermissionPrompt("default-access")'),
     "all-website On must use the visible permission handoff")

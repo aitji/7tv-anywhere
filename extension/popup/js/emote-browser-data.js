@@ -29,7 +29,7 @@ function syncBrowserSetFilter(channelId = browserChannelFilter.value || "all", p
     replaceSelectOptions(browserSetFilter, [
         {
             value: "all",
-            label: channelId === "all" ? "Choose a channel first" : "All sets"
+            label: "All sets"
         },
         ...sets.map(set => ({
             value: set.setId,

@@ -3,11 +3,13 @@ channelQueryInput.addEventListener("keydown", e => (e.key === "Enter") && findCh
 
 async function findChannel() {
     if (channelOperationState && channelOperationState.phase === "resolving") return
+    clearFeedback()
     const query = channelQueryInput.value.trim()
     if (!query) {
         channelOperationState = {
             phase: "error",
-            message: "Enter a Twitch channel, 7TV set, link, or ID...",
+            empty: true,
+            message: "Enter a Twitch name, 7TV link or set ID.",
             updatedAt: Date.now()
         }
         renderChannelStatus()
@@ -16,7 +18,7 @@ async function findChannel() {
 
     channelOperationState = {
         phase: "resolving",
-        message: `Finding "${query}" in the background; you can close this popup...`,
+        message: `Finding “${query}”… You can close this popup.`,
         updatedAt: Date.now()
     }
     renderChannelStatus()
@@ -25,6 +27,7 @@ async function findChannel() {
     let res
     try {
         res = await ext.runtime.sendMessage({ type: "ADD_CHANNEL_TO_DRAFT", query })
+        if (res?.success) await syncStorageState()
     } catch (err) {
         res = { error: String(err) }
     }
@@ -43,6 +46,7 @@ async function findChannel() {
     channelQueryInput.value = ""
     channelOperationState = {
         phase: "done",
+        changed: res.changed,
         message: res.message || "Added to your draft! Save when you are ready!",
         updatedAt: Date.now()
     }
@@ -61,16 +65,19 @@ const groupByChannel = (customSets) => {
 }
 
 const sumEmotes = (sets) => sets.filter(s => s.enabled !== false).reduce((total, s) => total + (s.count || 0), 0)
+function updateChannelsSummary(channels = groupByChannel(draft.customSets)) {
+    const active = channels.filter(channel => channel.sets.some(set => set.enabled !== false)).length
+    const count = sumEmotes(draft.customSets)
+    channelsSummaryEl.textContent = channels.length
+        ? `${active}/${channels.length} active · ${count} emote${count === 1 ? "" : "s"}`
+        : ""
+}
+
 function renderHome() {
     const C = groupByChannel(draft.customSets).reverse()
-    const activeC = C.filter(c => c.sets.some(s => s.enabled !== false))
-
-    const sumDraft = sumEmotes(draft.customSets)
-    channelsEmptyEl.style.display = C.length ? "none" : "block"
-    channelsSummaryEl.textContent = C.length
-        ? `${activeC.length}/${C.length} active · ${sumDraft} emote${sumDraft == 1 ? '' : 's'}`
-        : ""
-
+    channelsEmptyEl.hidden = C.length > 0
+    channelCardsEl.setAttribute("aria-busy", String(!C.length && isLoadingContent()))
+    updateChannelsSummary(C)
     channelCardsEl.replaceChildren()
     C.forEach((c, i) => channelCardsEl.appendChild(renderCCard(c, i, C.length)))
 }
@@ -90,13 +97,24 @@ function makeSwitch(on, { small = false, disabled = false, title = "" } = {}) {
     return btn
 }
 
+function makePreviewStrip(emotes) {
+    const strip = document.createElement("div")
+    strip.className = "preview-strip"
+    for (const [index, emote] of dedupePreview(emotes).slice(0, 10).entries()) {
+        const img = popupImage(emote.url, emote.name)
+        img.style.setProperty("--index", index)
+        strip.appendChild(img)
+    }
+    return strip
+}
+
 function renderCCard(channel, index, total) {
     const enabledSet = channel.sets.filter(s => s.enabled !== false)
-    const channelOn = enabledSet.length > 0
-    const alwayMain = !!(draft.channelSettings[channel.channelId] || {}).alwaysMain
+    let channelOn = enabledSet.length > 0
+    const alwaysMain = !!(draft.channelSettings[channel.channelId] || {}).alwaysMain
 
     const card = document.createElement("div")
-    card.className = "card card-draggable" + (alwayMain ? " is-main-set" : "")
+    card.className = "card card-draggable" + (alwaysMain ? " is-main-set" : "")
     card.draggable = true
     card.dataset.channelId = channel.channelId
 
@@ -128,7 +146,7 @@ function renderCCard(channel, index, total) {
 
     const name = document.createElement("span")
     name.className = "card-name"
-    if (alwayMain) name.appendChild(makeIcon("star"))
+    if (alwaysMain) name.appendChild(makeIcon("star"))
     const nameText = document.createElement("span")
     nameText.className = "card-name-text"
     nameText.textContent = channel.channelName
@@ -154,42 +172,38 @@ function renderCCard(channel, index, total) {
     top.appendChild(removeBtn)
     card.appendChild(top)
 
-    const sumSet = sumEmotes(channel.sets)
     const sub = document.createElement("div")
     sub.className = "card-sub"
-    sub.textContent = alwayMain
-        ? `Always following the channel's current main set · ${sumSet}`
-        : `${enabledSet.length}/${channel.sets.length} active set${enabledSet.length == 1 ? '' : 's'} · ${sumSet} emote${sumSet == 1 ? '' : 's'}`
     card.appendChild(sub)
 
-    const previewEmote = dedupePreview(enabledSet.flatMap(s => s.preview || []))
-    if (previewEmote.length) {
-        const strip = document.createElement("div")
-        strip.className = "preview-strip"
-        previewEmote.slice(0, 10).forEach(e => {
-            const img = document.createElement("img")
-            img.referrerPolicy = "no-referrer"
-            img.src = e.url
-            img.alt = e.name
-            img.title = e.name
-            img.loading = "lazy"
-            strip.appendChild(img)
-        })
-        card.appendChild(strip)
-    }
+    const previewSets = channelOn ? enabledSet : channel.sets
+    const strip = makePreviewStrip(previewSets.flatMap(set => set.preview || []))
+    card.appendChild(strip)
 
     const bottom = document.createElement("div")
     bottom.className = "card-bottom"
 
     const status = document.createElement("span")
-    status.className = "card-status " + (channelOn ? "on" : "off")
-    status.textContent = channelOn ? "Enabled" : "Disabled"
     bottom.appendChild(status)
 
     const action = document.createElement("div")
     action.className = "card-actions"
 
-    const quickToggle = makeSwitch(channelOn, { title: channelOn ? "Disable all sets for this channel" : "Re-enable this channel's previous set(s)" })
+    const quickToggle = makeSwitch(channelOn)
+    const syncChannel = () => {
+        const enabled = channel.sets.filter(set => set.enabled !== false).length
+        channelOn = enabled > 0
+        const count = sumEmotes(channel.sets)
+        const mode = alwaysMain ? "Following main set" : `${enabled}/${channel.sets.length} set${channel.sets.length === 1 ? "" : "s"} active`
+        sub.textContent = `${mode} · ${count} emote${count === 1 ? "" : "s"}`
+        status.className = "card-status " + (channelOn ? "on" : "off")
+        status.textContent = channelOn ? "Enabled" : "Disabled"
+        card.classList.toggle("is-disabled", !channelOn)
+        setSwitch(quickToggle, channelOn)
+        quickToggle.title = channelOn ? "Disable all sets for this channel" : "Re-enable this channel's previous set(s)"
+        quickToggle.setAttribute("aria-label", `Enable ${channel.channelName}`)
+    }
+    syncChannel()
     quickToggle.addEventListener("click", () => {
         const pref = draft.channelSettings[channel.channelId] || {}
 
@@ -209,7 +223,10 @@ function renderCCard(channel, index, total) {
             else delete draft.channelSettings[channel.channelId]
         }
 
-        renderHome()
+        syncChannel()
+        strip.classList.toggle("just-enabled", channelOn)
+        updateChannelsSummary()
+        renderEmoteBrowser()
         updateSaveBar()
     })
     action.appendChild(quickToggle)
@@ -264,15 +281,15 @@ function commitChannelOrderDOM() {
 function makeMoveControls(index, total, move) {
     const controls = document.createElement("span")
     controls.className = "move-controls"
-    for (const [label, direction, disabled] of [
-        ["↑", -1, index === 0],
-        ["↓", 1, index === total - 1]
+    for (const [icon, direction, disabled] of [
+        ["up", -1, index === 0],
+        ["down", 1, index === total - 1]
     ]) {
         const btn = document.createElement("button")
         btn.type = "button"
-        btn.className = "btn-secondary move-btn"
-        btn.textContent = label
-        btn.title = direction < 0 ? "Move up" : "Move down"
+        btn.className = "move-btn"
+        btn.appendChild(makeIcon(icon))
+        btn.title = `Move ${icon}`
         btn.setAttribute("aria-label", btn.title)
         btn.disabled = disabled
         btn.addEventListener("click", () => move(direction))
